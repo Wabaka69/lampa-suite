@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.5.0';
+    var PLUGIN_VERSION = '2.6.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -26,6 +26,7 @@
 
         // Модуль 1: Интерфейс и темы
         suite_full_skin: 'tokyo',
+        suite_player_skin: 'tokyo',
         suite_clean_menu: true,
         suite_theme: 'default',
         suite_accent: 'default',
@@ -942,6 +943,49 @@
         return s.join('\n');
     }
 
+    function buildPlayerSkinCss(pskin) {
+        if (!pskin || pskin === 'off') return '';
+        var p = [];
+
+        // Общая переработка геометрии плеера: убираем тяжёлые серые градиенты и делаем плавающий док
+        p.push('.player-panel { background: transparent !important; padding-bottom: 1.4em !important; }');
+        p.push('.player-panel__body { margin: 0 2.2em !important; border-radius: 24px !important; padding: 1.1em 1.6em !important; box-sizing: border-box !important; }');
+        p.push('.player-info { background: linear-gradient(180deg, rgba(8, 10, 16, 0.88) 0%, rgba(8, 10, 16, 0.35) 70%, transparent 100%) !important; padding: 1.4em 2.4em 2.5em 2.4em !important; }');
+        p.push('.player-info__name { font-weight: 800 !important; letter-spacing: -0.015em !important; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8) !important; }');
+        p.push('.player-info__values > div { border-radius: 999px !important; font-size: 0.82em !important; padding: 0.25em 0.75em !important; backdrop-filter: blur(10px) !important; }');
+        p.push('.player-panel__left > div, .player-panel__right > div { background: transparent !important; border: none !important; box-shadow: none !important; }');
+        p.push('.player-panel .button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.09) !important; margin: 0 0.22em !important; transition: all 0.18s ease !important; }');
+        p.push('.player-panel__timeline { height: 7px !important; border-radius: 999px !important; background: rgba(255, 255, 255, 0.18) !important; overflow: visible !important; }');
+        p.push('.player-panel__peding { border-radius: 999px !important; background: rgba(255, 255, 255, 0.28) !important; }');
+        p.push('.player-panel__position { border-radius: 999px !important; position: relative !important; }');
+        p.push('.player-panel__position::after { content: "" !important; position: absolute !important; right: -7px !important; top: 50% !important; transform: translateY(-50%) !important; width: 15px !important; height: 15px !important; border-radius: 999px !important; background: #ffffff !important; }');
+        p.push('.player-video__subtitles-text { background: rgba(10, 12, 18, 0.68) !important; border-radius: 10px !important; padding: 0.22em 0.65em !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9) !important; }');
+
+        if (pskin === 'tokyo') {
+            p.push('.player-panel__body { background: rgba(15, 17, 26, 0.84) !important; backdrop-filter: blur(26px) saturate(160%) !important; -webkit-backdrop-filter: blur(26px) saturate(160%) !important; border: 1px solid rgba(255, 77, 141, 0.34) !important; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72), 0 0 30px rgba(255, 77, 141, 0.14) !important; }');
+            p.push('.player-info__values > div { background: rgba(18, 20, 30, 0.76) !important; border: 1px solid rgba(255, 77, 141, 0.38) !important; color: #ffe4ee !important; }');
+            p.push('.player-panel__position, .player-panel__position > div { background: linear-gradient(90deg, #ff2e7a, #ff4d8d, #ff8fab) !important; box-shadow: 0 0 14px rgba(255, 77, 141, 0.65) !important; }');
+            p.push('.player-panel__position::after { border: 3px solid #ff4d8d !important; box-shadow: 0 0 14px rgba(255, 77, 141, 0.9) !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 6px 22px rgba(255, 77, 141, 0.58) !important; transform: scale(1.1) !important; }');
+            p.push('.player-panel__playpause { border: 1.5px solid rgba(255, 77, 141, 0.45) !important; }');
+            p.push('.player-panel__timenow { color: #ff8fab !important; font-weight: 700 !important; }');
+        } else if (pskin === 'appletv') {
+            p.push('.player-panel__body { background: rgba(24, 28, 40, 0.66) !important; backdrop-filter: blur(30px) saturate(180%) !important; -webkit-backdrop-filter: blur(30px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55) !important; }');
+            p.push('.player-info__values > div { background: rgba(255, 255, 255, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; }');
+            p.push('.player-panel__position, .player-panel__position > div { background: #ffffff !important; }');
+            p.push('.player-panel__position::after { box-shadow: 0 0 12px rgba(255, 255, 255, 0.85) !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #ffffff !important; color: #000000 !important; transform: scale(1.1) !important; }');
+        } else if (pskin === 'netflix') {
+            p.push('.player-panel__body { background: rgba(10, 10, 12, 0.88) !important; border: 1px solid rgba(229, 9, 20, 0.35) !important; border-radius: 14px !important; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85) !important; }');
+            p.push('.player-info__values > div { background: rgba(229, 9, 20, 0.22) !important; border: 1px solid rgba(229, 9, 20, 0.5) !important; }');
+            p.push('.player-panel__position, .player-panel__position > div { background: #e50914 !important; box-shadow: 0 0 12px rgba(229, 9, 20, 0.7) !important; }');
+            p.push('.player-panel__position::after { background: #e50914 !important; border: 2px solid #ffffff !important; box-shadow: 0 0 14px rgba(229, 9, 20, 0.9) !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #e50914 !important; color: #ffffff !important; box-shadow: 0 6px 22px rgba(229, 9, 20, 0.65) !important; transform: scale(1.1) !important; }');
+        }
+
+        return p.join('\n');
+    }
+
     function applySkinBranding() {
         $('.lampa-suite-brand-pill').remove();
         if (!getSetting('suite_mod_ui')) return;
@@ -999,6 +1043,12 @@
         var fullSkin = getSetting('suite_full_skin');
         if (fullSkin && fullSkin !== 'off') {
             css.push(buildFullSkinCss(fullSkin));
+        }
+
+        // Редизайн плеера (TOKYO+ / Apple TV+ / Netflix)
+        var playerSkin = getSetting('suite_player_skin');
+        if (playerSkin && playerSkin !== 'off') {
+            css.push(buildPlayerSkinCss(playerSkin));
         }
 
         var autoNight = !!getSetting('suite_auto_night') && isNightTime();
@@ -3369,6 +3419,23 @@
                 default: DEFAULTS.suite_full_skin
             },
             field: { name: '🎨 Полная оболочка (Full Skin)', description: 'Полностью переписывает внешний вид Lampa под новую ОС' },
+            onChange: applyStyles
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: {
+                name: 'suite_player_skin',
+                type: 'select',
+                values: {
+                    tokyo: '🌸 TOKYO+ Player (Sakura Glass)',
+                    appletv: '🍎 Vision Player (Apple TV+ Minimal)',
+                    netflix: '🔴 Cinema+ Player (Netflix Pro)',
+                    off: 'Стандартный плеер Lampa'
+                },
+                default: DEFAULTS.suite_player_skin
+            },
+            field: { name: '🎬 Редизайн плеера (HUD)', description: 'Плавающая стеклянная панель, градиентный таймлайн и чистые кнопки' },
             onChange: applyStyles
         });
 
