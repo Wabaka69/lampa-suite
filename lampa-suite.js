@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.4.0';
+    var PLUGIN_VERSION = '2.5.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -2832,15 +2832,23 @@
         };
     }
 
-    function openSectionFilter(sectionId) {
+    function openSectionFilter(sectionId, rowObj) {
         var media = sectionId === 'movies' ? 'movie' : 'tv';
         var yearNow = getCurrentYear();
-        var st = { genreParam: '', kwTerms: null, genreLabel: 'Все', country: '', yearFrom: '', yearTo: '', sort: 'popular' };
+        var st = {
+            genreParam: '',
+            kwTerms: null,
+            genreLabel: 'Все',
+            country: sectionId === 'anime' ? 'JP' : (sectionId === 'dorama' ? 'KR' : ''),
+            countryLabel: sectionId === 'anime' ? 'Япония' : (sectionId === 'dorama' ? 'Южная Корея' : 'Любая'),
+            yearFrom: '',
+            yearTo: '',
+            yearLabel: 'Любой',
+            sort: 'popular',
+            sortLabel: 'По популярности'
+        };
 
-        if (sectionId === 'anime') st.country = 'JP';
-        if (sectionId === 'dorama') st.country = 'KR';
-
-        function applyFilter() {
+        function applyCustomFilter() {
             var params = [];
             if (sectionId === 'anime') {
                 params.push('with_genres=16' + (st.genreParam ? ',' + st.genreParam : ''));
@@ -2872,26 +2880,105 @@
             }, st.sort);
         }
 
-        function stepSort() {
+        function pickGenre() {
+            var genres;
+            if (sectionId === 'anime') {
+                genres = [
+                    { title: 'Все жанры', val: '', kw: null },
+                    { title: 'Экшен / Сёнэн', val: '10759', kw: null },
+                    { title: 'Исекай (Другой мир)', val: '', kw: ['isekai'] },
+                    { title: 'Этти (Ecchi)', val: '', kw: ['ecchi'] },
+                    { title: 'Гарем (Harem)', val: '', kw: ['harem'] },
+                    { title: 'Романтика / Драма', val: '18', kw: null },
+                    { title: 'Киберпанк / Меха', val: '', kw: ['cyberpunk', 'mecha'] },
+                    { title: 'Мрачный сэйнэн / Триллер', val: '9648', kw: null },
+                    { title: 'Комедия / Повседневность', val: '35', kw: null }
+                ];
+            } else if (sectionId === 'dorama') {
+                genres = [
+                    { title: 'Все жанры', val: '', kw: null },
+                    { title: 'Романтика / Драма', val: '18', kw: null },
+                    { title: 'Триллер / Детектив', val: '80,9648', kw: null },
+                    { title: 'Фэнтези / Исторические', val: '10765', kw: null },
+                    { title: 'Комедия', val: '35', kw: null },
+                    { title: 'Боевик / Приключения', val: '10759', kw: null }
+                ];
+            } else if (sectionId === 'tv') {
+                genres = [
+                    { title: 'Все жанры', val: '', kw: null },
+                    { title: 'Фантастика и Фэнтези', val: '10765', kw: null },
+                    { title: 'Криминал и Детектив', val: '80,9648', kw: null },
+                    { title: 'Боевик и Приключения', val: '10759', kw: null },
+                    { title: 'Драма', val: '18', kw: null },
+                    { title: 'Комедия', val: '35', kw: null }
+                ];
+            } else {
+                genres = [
+                    { title: 'Все жанры', val: '', kw: null },
+                    { title: 'Катастрофы и выживание', val: '', kw: ['disaster', 'natural disaster'] },
+                    { title: 'Боевик', val: '28', kw: null },
+                    { title: 'Фантастика', val: '878', kw: null },
+                    { title: 'Триллер / Детектив', val: '53,9648', kw: null },
+                    { title: 'Комедия', val: '35', kw: null },
+                    { title: 'Ужасы', val: '27', kw: null },
+                    { title: 'Драма', val: '18', kw: null },
+                    { title: 'Приключения', val: '12', kw: null }
+                ];
+            }
+
             Lampa.Select.show({
-                title: 'Фильтр — Сортировка',
-                items: [
-                    { title: '🆕 От новых к старым', val: 'newest' },
-                    { title: '🔥 По популярности', val: 'popular' },
-                    { title: '⭐ По рейтингу', val: 'rating' },
-                    { title: '🕰️ От старых к новым', val: 'oldest' }
-                ],
+                title: '🎭 Выберите жанр',
+                items: genres,
                 onSelect: function (s) {
-                    st.sort = s.val;
-                    applyFilter();
+                    st.genreParam = s.val;
+                    st.kwTerms = s.kw || null;
+                    st.genreLabel = s.title;
+                    showMainFilterPanel();
                 },
-                onBack: stepYear
+                onBack: showMainFilterPanel
             });
         }
 
-        function stepYear() {
+        function pickCountry() {
+            var countries = sectionId === 'dorama'
+                ? [
+                    { title: 'Южная Корея (K-Drama)', val: 'KR' },
+                    { title: 'Китай (C-Drama)', val: 'CN' },
+                    { title: 'Япония (J-Drama)', val: 'JP' },
+                    { title: 'Вся Азия (Корея + Китай + Япония)', val: 'KR|CN|JP' }
+                ]
+                : (sectionId === 'anime'
+                    ? [
+                        { title: 'Япония (Аниме)', val: 'JP' },
+                        { title: 'Китай (Дунхуа)', val: 'CN' },
+                        { title: 'Япония + Китай', val: 'JP|CN' }
+                    ]
+                    : [
+                        { title: 'Любая страна', val: '' },
+                        { title: 'США', val: 'US' },
+                        { title: 'Южная Корея', val: 'KR' },
+                        { title: 'Япония', val: 'JP' },
+                        { title: 'Великобритания', val: 'GB' },
+                        { title: 'Франция', val: 'FR' },
+                        { title: 'Испания', val: 'ES' },
+                        { title: 'Скандинавия', val: 'SE|NO|DK|FI' }
+                    ]);
+
             Lampa.Select.show({
-                title: 'Фильтр — Год выхода',
+                title: '🌍 Выберите страну',
+                items: countries,
+                onSelect: function (s) {
+                    st.country = s.val;
+                    st.countryLabel = s.title;
+                    showMainFilterPanel();
+                },
+                onBack: showMainFilterPanel
+            });
+        }
+
+        function pickYear() {
+            Lampa.Select.show({
+                title: '📅 Выберите год',
                 items: [
                     { title: 'Любой год', from: '', to: '' },
                     { title: String(yearNow) + ' (Новинки)', from: String(yearNow), to: String(yearNow) },
@@ -2904,97 +2991,60 @@
                 onSelect: function (s) {
                     st.yearFrom = s.from;
                     st.yearTo = s.to;
-                    stepSort();
+                    st.yearLabel = s.title;
+                    showMainFilterPanel();
                 },
-                onBack: sectionId === 'anime' ? stepGenre : stepCountry
+                onBack: showMainFilterPanel
             });
         }
 
-        function stepCountry() {
-            var countries = sectionId === 'dorama'
-                ? [
-                    { title: '🇰🇷 Южная Корея (K-Drama)', val: 'KR' },
-                    { title: '🇨🇳 Китай (C-Drama)', val: 'CN' },
-                    { title: '🇯🇵 Япония (J-Drama)', val: 'JP' },
-                    { title: '🌏 Вся Азия (Корея + Китай + Япония)', val: 'KR|CN|JP' }
-                ]
-                : [
-                    { title: 'Любая страна', val: '' },
-                    { title: '🇺🇸 США', val: 'US' },
-                    { title: '🇰🇷 Южная Корея', val: 'KR' },
-                    { title: '🇯🇵 Япония', val: 'JP' },
-                    { title: '🇬🇧 Великобритания', val: 'GB' },
-                    { title: '🇫🇷 Франция', val: 'FR' },
-                    { title: '🇪🇸 Испания', val: 'ES' },
-                    { title: '❄️ Скандинавия', val: 'SE|NO|DK|FI' }
-                ];
-
+        function pickSort() {
             Lampa.Select.show({
-                title: 'Фильтр — Страна',
-                items: countries,
+                title: '↕️ Сортировка',
+                items: [
+                    { title: 'От новых к старым', val: 'newest' },
+                    { title: 'По популярности', val: 'popular' },
+                    { title: 'По рейтингу', val: 'rating' },
+                    { title: 'От старых к новым', val: 'oldest' }
+                ],
                 onSelect: function (s) {
-                    st.country = s.val;
-                    stepYear();
+                    st.sort = s.val;
+                    st.sortLabel = s.title;
+                    showMainFilterPanel();
                 },
-                onBack: stepGenre
+                onBack: showMainFilterPanel
             });
         }
 
-        function stepGenre() {
-            var genres;
-            if (sectionId === 'anime') {
-                genres = [
-                    { title: '✨ Все жанры аниме', val: '', kw: null },
-                    { title: '⚔️ Экшен / Сёнэн', val: '10759', kw: null },
-                    { title: '🧙 Исекай (Другой мир)', val: '', kw: ['isekai'] },
-                    { title: '🔥 Этти (Ecchi)', val: '', kw: ['ecchi'] },
-                    { title: '💘 Гарем (Harem)', val: '', kw: ['harem'] },
-                    { title: '💖 Романтика / Драма', val: '18', kw: null },
-                    { title: '🤖 Киберпанк / Меха', val: '', kw: ['cyberpunk', 'mecha'] },
-                    { title: '🩸 Мрачный сэйнэн / Триллер', val: '9648', kw: null },
-                    { title: '😂 Комедия / Повседневность', val: '35', kw: null }
-                ];
-            } else if (sectionId === 'dorama') {
-                genres = [
-                    { title: '✨ Все жанры дорам', val: '', kw: null },
-                    { title: '💖 Романтика / Драма', val: '18', kw: null },
-                    { title: '🔪 Триллер / Детектив', val: '80,9648', kw: null },
-                    { title: '🐉 Фэнтези / Исторические', val: '10765', kw: null },
-                    { title: '😂 Комедия', val: '35', kw: null },
-                    { title: '⚔️ Боевик / Приключения', val: '10759', kw: null }
-                ];
-            } else if (sectionId === 'tv') {
-                genres = [
-                    { title: '✨ Все жанры сериалов', val: '', kw: null },
-                    { title: '🚀 Фантастика и Фэнтези', val: '10765', kw: null },
-                    { title: '🔪 Криминал и Детектив', val: '80,9648', kw: null },
-                    { title: '⚔️ Боевик и Приключения', val: '10759', kw: null },
-                    { title: '🎭 Драма', val: '18', kw: null },
-                    { title: '😂 Комедия', val: '35', kw: null }
-                ];
-            } else {
-                genres = [
-                    { title: '✨ Все жанры фильмов', val: '', kw: null },
-                    { title: '🌋 Катастрофы и выживание', val: '', kw: ['disaster', 'natural disaster'] },
-                    { title: '⚔️ Боевик', val: '28', kw: null },
-                    { title: '🚀 Фантастика', val: '878', kw: null },
-                    { title: '🔪 Триллер / Детектив', val: '53,9648', kw: null },
-                    { title: '😂 Комедия', val: '35', kw: null },
-                    { title: '😱 Ужасы', val: '27', kw: null },
-                    { title: '🎭 Драма', val: '18', kw: null },
-                    { title: '🧭 Приключения', val: '12', kw: null }
-                ];
+        function showMainFilterPanel() {
+            var items = [];
+            if (rowObj) {
+                items.push({
+                    title: '📋 Открыть подборку: ' + rowObj.title,
+                    subtitle: 'Сразу перейти ко всем карточкам этой ленты',
+                    act: 'open_row'
+                });
             }
+            items.push({ title: '🎭 Жанр: ' + st.genreLabel, subtitle: 'Изменить жанр', act: 'genre' });
+            items.push({ title: '🌍 Страна: ' + st.countryLabel, subtitle: 'Изменить страну', act: 'country' });
+            items.push({ title: '📅 Год: ' + st.yearLabel, subtitle: 'Изменить год выхода', act: 'year' });
+            items.push({ title: '↕️ Сортировка: ' + st.sortLabel, subtitle: 'Изменить порядок вывода', act: 'sort' });
+            items.push({
+                title: '✅ Применить фильтры и показать',
+                subtitle: st.genreLabel + ' • ' + st.countryLabel + ' • ' + st.yearLabel + ' • ' + st.sortLabel,
+                act: 'apply'
+            });
 
             Lampa.Select.show({
-                title: '🎛️ Фильтр раздела — Жанр',
-                items: genres,
-                onSelect: function (s) {
-                    st.genreParam = s.val;
-                    st.kwTerms = s.kw || null;
-                    st.genreLabel = s.title;
-                    if (sectionId === 'anime') stepYear();
-                    else stepCountry();
+                title: '🎛️ Фильтры',
+                items: items,
+                onSelect: function (sel) {
+                    if (sel.act === 'open_row') openCollectionWithSort(rowObj, 'default');
+                    else if (sel.act === 'genre') pickGenre();
+                    else if (sel.act === 'country') pickCountry();
+                    else if (sel.act === 'year') pickYear();
+                    else if (sel.act === 'sort') pickSort();
+                    else if (sel.act === 'apply') applyCustomFilter();
                 },
                 onBack: function () {
                     Lampa.Controller.toggle('content');
@@ -3002,7 +3052,7 @@
             });
         }
 
-        stepGenre();
+        showMainFilterPanel();
     }
 
     function openSuiteSection(sectionId) {
@@ -3054,14 +3104,14 @@
                                         card_events: {
                                             onEnter: function (target, item) {
                                                 if (item && item.lampa_suite_more && item.lampa_suite_row) {
-                                                    openCollectionWithSort(item.lampa_suite_row, 'default');
+                                                    openSectionFilter(cfg.id, item.lampa_suite_row);
                                                     return;
                                                 }
                                                 openCardDirectly(item, row.media);
                                             }
                                         },
                                         onMore: function () {
-                                            openSectionFilter(cfg.id);
+                                            openSectionFilter(cfg.id, { title: row.title, media: row.media, url: resolvedUrl });
                                         }
                                     };
                                 }
@@ -3092,11 +3142,11 @@
                                         '</svg>' +
                                     '</div>' +
                                     '<div class="lampa-suite-more-label">Ещё</div>' +
-                                    '<div class="lampa-suite-more-sub">Вся подборка</div>' +
+                                    '<div class="lampa-suite-more-sub">Фильтры и всё</div>' +
                                 '</div>'
                             );
                         }
-                        firstCard.find('.card__title').text('Открыть всё');
+                        firstCard.find('.card__title').text('Фильтры / Ещё');
                     });
                 }
 
