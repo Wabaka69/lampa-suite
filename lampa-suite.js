@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.8.1';
+    var PLUGIN_VERSION = '3.0.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -51,6 +51,7 @@
         // Модуль 4: Карточка фильма 2.0
         suite_show_finish_time: true,
         suite_show_smart_badges: true,
+        suite_card_verdict: true,
         suite_show_logos: true,
         suite_card_trailer: true,
         suite_antispoiler: false,
@@ -58,15 +59,20 @@
         // Модуль 5: Персональное
         suite_radar_on_start: true,
 
-        // Модуль 6: Инструменты и плеер
+        // Модуль 6: Инструменты, плеер, звук, картинка и ИИ
         suite_player_clean_badges: true,
         suite_player_pause_dim: true,
         suite_player_autohide: true,
-        suite_night_audio: false,
+        suite_audio_mode: 'night',
+        suite_video_picture: 'off',
+        suite_anti_stall: true,
+        suite_menu_ambient: false,
+        suite_ui_sounds: false,
         suite_next_ep_countdown: true,
         suite_screensaver: '0',
         suite_binge_limit: '0',
-        suite_show_fps: false
+        suite_show_fps: false,
+        suite_gemini_key: ''
     };
 
     var ACCENTS = {
@@ -1023,6 +1029,7 @@
         css.push('.lampa-suite-badge--new { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }');
         css.push('.lampa-suite-badge--status { background: rgba(59, 130, 246, 0.25); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.45); }');
         css.push('.lampa-suite-badge--note { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.45); }');
+        css.push('.lampa-suite-badge--verdict { display: block; width: fit-content; background: rgba(255, 77, 141, 0.16); color: #ffe4ee; border: 1px solid rgba(255, 77, 141, 0.42); margin-top: 0.35em; padding: 0.32em 0.8em; font-size: 0.88em; }');
         css.push('.lampa-suite-sleep-active svg { color: #f59e0b !important; }');
         css.push('.lampa-suite-logo-img { max-height: 4.5em; max-width: 18em; object-fit: contain; display: block; margin-bottom: 0.4em; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }');
         css.push('.lampa-suite-ambient { background: radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.22), transparent 55%), radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.18), transparent 55%) !important; }');
@@ -1074,6 +1081,18 @@
         var playerSkin = getSetting('suite_player_skin');
         if (playerSkin && playerSkin !== 'off') {
             css.push(buildPlayerSkinCss(playerSkin));
+        }
+
+        // Пресеты картинки прямо на <video>
+        var vidPic = getSetting('suite_video_picture');
+        if (vidPic === 'anime') {
+            css.push('video { filter: saturate(1.22) contrast(1.06) !important; }');
+        } else if (vidPic === 'shadows') {
+            css.push('video { filter: brightness(1.18) contrast(0.95) !important; }');
+        } else if (vidPic === 'warm') {
+            css.push('video { filter: sepia(0.14) saturate(1.08) brightness(0.97) !important; }');
+        } else if (vidPic === 'night') {
+            css.push('video { filter: brightness(0.84) contrast(1.02) !important; }');
         }
 
         var autoNight = !!getSetting('suite_auto_night') && isNightTime();
@@ -1494,6 +1513,8 @@
         });
 
         var items = [
+            { title: '🤖 ИИ-Советник (Gemini AI — спроси что посмотреть)', subtitle: 'Свободный запрос своими словами → 5 точных рекомендаций', special: 'ai_advisor' },
+            { title: '🔍 ИИ-Поиск по сюжету / воспоминанию', subtitle: 'Опиши сцену — ИИ найдёт название и откроет карточку', special: 'ai_plot' },
             { title: '🧠 Кино-психолог (4 вопроса → 3 попадания)', subtitle: 'Интерактивный подбор под твоё состояние прямо сейчас', special: 'psychologist' },
             { title: '🎭 Гид по Мультивселенным и Хронологии', subtitle: 'Fate, Monogatari, JoJo, Marvel, Звёздные войны, LOTR', special: 'multiverse' },
             { title: '🌍 Кино-Карта Мира (по регионам)', subtitle: 'Азия, Европа, Латинская Америка, Океания', special: 'worldmap' },
@@ -1518,6 +1539,14 @@
             title: 'Подборки (Lampa Suite)',
             items: items,
             onSelect: function (selected) {
+                if (selected.special === 'ai_advisor') {
+                    openAiAdvisor();
+                    return;
+                }
+                if (selected.special === 'ai_plot') {
+                    openAiPlotFinder();
+                    return;
+                }
                 if (selected.special === 'psychologist') {
                     openCinemaPsychologist();
                     return;
@@ -2098,6 +2127,18 @@
             act: 'director'
         });
 
+        if (Array.isArray(movie.production_companies) && movie.production_companies.length) {
+            var mainStudio = movie.production_companies[0];
+            if (mainStudio && mainStudio.id && mainStudio.name) {
+                items.push({
+                    title: '🏢 Все работы студии: ' + mainStudio.name,
+                    subtitle: 'Лучшие фильмы / аниме / сериалы этой студии',
+                    act: 'studio',
+                    studio: mainStudio
+                });
+            }
+        }
+
         Lampa.Select.show({
             title: '🧭 Кино-компас',
             items: items,
@@ -2108,6 +2149,16 @@
                     Lampa.Activity.push({
                         url: sim.url,
                         title: sim.title,
+                        component: 'category_full',
+                        source: 'tmdb',
+                        card_type: true,
+                        page: 1
+                    });
+                } else if (sel.act === 'studio' && sel.studio) {
+                    var stMedia = realIsTv ? 'tv' : 'movie';
+                    Lampa.Activity.push({
+                        url: 'discover/' + stMedia + '?with_companies=' + sel.studio.id + '&sort_by=vote_average.desc&vote_count.gte=20',
+                        title: '🏢 Студия: ' + sel.studio.name,
                         component: 'category_full',
                         source: 'tmdb',
                         card_type: true,
@@ -2188,14 +2239,17 @@
         Lampa.Select.show({
             title: '⚡ Lampa Suite — ' + title,
             items: [
-                { title: '🧭 Кино-компас (Франшиза, Режиссёр, Похожие)', act: 'compass' },
+                { title: '🤖 Спросить ИИ об этом фильме (без спойлеров)', subtitle: 'Главная фишка, кому зайдёт, вердикт Gemini AI', act: 'ai_review' },
+                { title: '🧭 Кино-компас (Франшиза, Студия, Режиссёр, Похожие)', act: 'compass' },
                 { title: '📂 Добавить / убрать в Мои папки', act: 'folders' },
                 { title: '📝 Личная заметка', subtitle: existingNote ? 'Текущая: ' + existingNote : 'Добавить пометку к фильму', act: 'note' },
                 { title: blText, act: 'blacklist' },
                 { title: '📱 QR-код для телефона', subtitle: 'Открыть на телефоне или скинуть другу', act: 'qr' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'compass') {
+                if (sel.act === 'ai_review') {
+                    openAiCardReview(movie);
+                } else if (sel.act === 'compass') {
                     openMovieCompass(movie, isTv);
                 } else if (sel.act === 'folders') {
                     var folders = getFolders();
@@ -2278,6 +2332,14 @@
         var note = getNotes()[movie.id];
         if (note) {
             badges.push('<span class="lampa-suite-badge lampa-suite-badge--note">📝 ' + note + '</span>');
+        }
+
+        // Экспресс-вердикт «Стоит ли смотреть?»
+        if (getSetting('suite_card_verdict')) {
+            var vText = buildExpressVerdict(movie);
+            if (vText) {
+                badges.push('<div class="lampa-suite-badge lampa-suite-badge--verdict">' + vText + '</div>');
+            }
         }
 
         if (!badges.length) return;
@@ -2753,9 +2815,11 @@
         Lampa.Select.show({
             title: '⚡ Quick Hub — Lampa Suite v' + PLUGIN_VERSION,
             items: [
-                { title: '🎨 Сменить оболочку (Vision TV / Cinema+ / Neon OS)', subtitle: 'Полная переделка всего интерфейса', act: 'skin' },
+                { title: '🤖 ИИ-Советник (Спроси Gemini AI)', subtitle: 'Подбор фильмов/аниме по любому описанию', act: 'ai_adv' },
+                { title: '🔍 ИИ-Поиск по сюжету', subtitle: 'Найти фильм или аниме по воспоминанию', act: 'ai_plot' },
+                { title: '🎨 Сменить оболочку (TOKYO+ / Vision / Cinema+ / Neon)', subtitle: 'Полная переделка всего интерфейса', act: 'skin' },
                 { title: '🌟 Фильм дня', subtitle: 'Топовая рекомендация на сегодня', act: 'day' },
-                { title: '🎲 Кино-рулетка и Игры (Баттл, Тиндер, Слепой)', subtitle: 'Выбрать фильм на вечер', act: 'games' },
+                { title: '🎲 Кино-рулетка и Игры (Психолог, Баттл, Тиндер)', subtitle: 'Выбрать фильм на вечер', act: 'games' },
                 { title: '🎬 Подборки (Аниме, Дорамы, Катастрофы, Страны)', subtitle: 'Каталоги с сортировкой', act: 'cols' },
                 { title: '🌙 Таймер сна', subtitle: sleepTimerId ? 'Таймер активен' : 'Автостоп плеера', act: 'sleep' },
                 { title: isOled ? '☀️ Тема: Вернуть стандартную' : '🖤 Тема: Включить чёрную (OLED)', act: 'oled' },
@@ -2765,7 +2829,9 @@
                 { title: '🏅 Статистика и Ачивки', subtitle: 'Ваш киноманский ранг', act: 'stats' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'skin') openSkinSwitcher();
+                if (sel.act === 'ai_adv') openAiAdvisor();
+                else if (sel.act === 'ai_plot') openAiPlotFinder();
+                else if (sel.act === 'skin') openSkinSwitcher();
                 else if (sel.act === 'day') openMovieOfTheDay();
                 else if (sel.act === 'games') openGamesHub();
                 else if (sel.act === 'cols') openCollectionsMenu();
@@ -3800,8 +3866,66 @@
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_night_audio', type: 'trigger', default: DEFAULTS.suite_night_audio },
-            field: { name: 'Плеер: ночной компрессор звука', description: 'Выравнивает тихие диалоги и громкие взрывы ночью' }
+            param: {
+                name: 'suite_audio_mode',
+                type: 'select',
+                values: {
+                    night: '🌙 Ночной кинозал (Голос + Анти-взрывы)',
+                    voice: '🗣️ Усиление голоса (Voice Boost)',
+                    off: 'Выключен (оригинальный звук)'
+                },
+                default: DEFAULTS.suite_audio_mode
+            },
+            field: { name: '🎚️ Умный звук (Voice Boost + Анти-взрывы)', description: 'Вытягивает диалоги на передний план и прижимает громкие взрывы' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: {
+                name: 'suite_video_picture',
+                type: 'select',
+                values: {
+                    off: 'Стандартная картинка',
+                    anime: '🌸 Аниме Vivid (сочные цвета)',
+                    shadows: '🔦 Вытянуть тени (для тёмных сцен)',
+                    warm: '🎬 Тёплый кинотеатр',
+                    night: '🌙 Ночной комфорт (мягкая яркость)'
+                },
+                default: DEFAULTS.suite_video_picture
+            },
+            field: { name: '🎨 Пресет картинки на видео', description: 'Цветокоррекция прямо поверх видео в плеере' },
+            onChange: applyStyles
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_anti_stall', type: 'trigger', default: DEFAULTS.suite_anti_stall },
+            field: { name: '⚡ Анти-зависание буфера плеера', description: 'Автоматически подталкивает поток, если плеер замер на 8+ сек' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_card_verdict', type: 'trigger', default: DEFAULTS.suite_card_verdict },
+            field: { name: '🧪 Экспресс-вердикт в карточке', description: 'Показывает честный вердикт «Стоит ли смотреть?»' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_menu_ambient', type: 'trigger', default: DEFAULTS.suite_menu_ambient },
+            field: { name: '🔊 Фоновый эмбиент меню (PS5 Vibes)', description: 'Мягкий атмосферный фон в меню, затухает при запуске фильма' },
+            onChange: syncMenuAmbientAudio
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_ui_sounds', type: 'trigger', default: DEFAULTS.suite_ui_sounds },
+            field: { name: '🕹️ Тактильные звуки пульта (как на PS5)', description: 'Еле слышный мягкий клик при навигации по меню' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_gemini_key', type: 'input', values: '', default: DEFAULTS.suite_gemini_key },
+            field: { name: '🤖 Gemini AI API Key', description: 'Ваш личный ключ с aistudio.google.com/apikey (хранится только локально на ТВ)' }
         });
 
         Lampa.SettingsApi.addParam({
@@ -4065,23 +4189,57 @@
     }
 
     function attachNightAudio(video) {
-        if (!getSetting('suite_night_audio') || !video || video._lampaSuiteAudioBound) return;
+        var mode = getSetting('suite_audio_mode');
+        if (!mode || mode === 'off' || !video || video._lampaSuiteAudioBound) return;
         try {
             var AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
             if (!audioCtxRef) audioCtxRef = new AC();
+            if (audioCtxRef.state === 'suspended' && audioCtxRef.resume) {
+                audioCtxRef.resume();
+            }
             var src = audioCtxRef.createMediaElementSource(video);
+
+            // 1. High-Pass (85 Гц) — убирает лишний гул взрывов и басов
+            var hp = audioCtxRef.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = mode === 'night' ? 95 : 70;
+
+            // 2. Voice Boost EQ (2200 Гц, +5.5 дБ) — вытягивает голоса и диалоги на передний план
+            var voiceEq = audioCtxRef.createBiquadFilter();
+            voiceEq.type = 'peaking';
+            voiceEq.frequency.value = 2200;
+            voiceEq.Q.value = 1.05;
+            voiceEq.gain.value = mode === 'voice' ? 6.0 : 5.0;
+
+            // 3. Компрессор / Лимитер — жёстко прижимает громкие взрывы и выстрелы
             var comp = audioCtxRef.createDynamicsCompressor();
-            comp.threshold.value = -28;
-            comp.knee.value = 30;
-            comp.ratio.value = 10;
-            comp.attack.value = 0.005;
-            comp.release.value = 0.2;
-            src.connect(comp);
-            comp.connect(audioCtxRef.destination);
+            if (mode === 'night') {
+                comp.threshold.value = -32;
+                comp.knee.value = 24;
+                comp.ratio.value = 14;
+                comp.attack.value = 0.003;
+                comp.release.value = 0.18;
+            } else {
+                comp.threshold.value = -24;
+                comp.knee.value = 28;
+                comp.ratio.value = 6;
+                comp.attack.value = 0.006;
+                comp.release.value = 0.22;
+            }
+
+            // 4. Компенсация громкости (Make-up Gain)
+            var gain = audioCtxRef.createGain();
+            gain.gain.value = mode === 'night' ? 1.35 : 1.15;
+
+            src.connect(hp);
+            hp.connect(voiceEq);
+            voiceEq.connect(comp);
+            comp.connect(gain);
+            gain.connect(audioCtxRef.destination);
             video._lampaSuiteAudioBound = true;
         } catch (err) {
-            // Кросс-доменные потоки могут не поддерживать Web Audio — безопасно игнорируем
+            // Кросс-доменные потоки без CORS безопасно пропускаем
         }
     }
 
@@ -4141,6 +4299,31 @@
                 video.addEventListener('seeked', function () {
                     resetPlayerHudAutoHide();
                 });
+
+                // Анти-зависание буфера плеера (если поток замер > 8 сек)
+                var stallTimer = null;
+                function startStallWatch() {
+                    if (!getSetting('suite_anti_stall')) return;
+                    if (stallTimer) clearTimeout(stallTimer);
+                    stallTimer = setTimeout(function () {
+                        if (!video || video.paused || video.ended) return;
+                        try {
+                            if (video.readyState < 3 && video.currentTime > 1) {
+                                video.currentTime = video.currentTime + 0.15;
+                                var pr = video.play();
+                                if (pr && pr.catch) pr.catch(function () {});
+                                notify('⚡ Буфер восстановлен');
+                            }
+                        } catch (e) {}
+                    }, 8000);
+                }
+                function clearStallWatch() {
+                    if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+                }
+                video.addEventListener('waiting', startStallWatch);
+                video.addEventListener('stalled', startStallWatch);
+                video.addEventListener('playing', clearStallWatch);
+                video.addEventListener('pause', clearStallWatch);
 
                 video.addEventListener('timeupdate', function () {
                     if (!getSetting('suite_next_ep_countdown') || nextEpCanceled) return;
@@ -4593,10 +4776,10 @@
         if (!scrollBody.length) return;
 
         var tiles = [
+            { ico: '🤖', title: 'ИИ-Советник', sub: 'Спроси Gemini AI', fn: openAiAdvisor },
             { ico: '🧠', title: 'Кино-психолог', sub: '4 вопроса → 3 хита', fn: openCinemaPsychologist },
             { ico: '🌟', title: 'Фильм дня', sub: 'Топ на сегодня', fn: openMovieOfTheDay },
             { ico: '🎌', title: 'Аниме сезона', sub: 'Свежие онгоинги', fn: function () { openSuiteSection('anime'); } },
-            { ico: '🫰', title: 'Новые дорамы', sub: 'K-Drama и Азия', fn: function () { openSuiteSection('dorama'); } },
             { ico: '🎭', title: 'Мультивселенные', sub: 'Гиды хронологии', fn: openMultiverseGuides },
             { ico: '🌍', title: 'Кино-Карта', sub: 'Шедевры мира', fn: openWorldCinemaMap }
         ];
@@ -4636,6 +4819,319 @@
         }, 1200);
     }
 
+    // =========================================================================
+    // ЭКСПРЕСС-ВЕРДИКТ, ВСТРОЕННЫЙ GEMINI AI, ЭМБИЕНТ МЕНЮ И ЗВУКИ ПУЛЬТА (v3.0)
+    // =========================================================================
+    function buildExpressVerdict(movie) {
+        if (!movie) return '';
+        var r = movie.vote_average || 0;
+        var v = movie.vote_count || 0;
+        var rt = movie.runtime || 0;
+        var status = movie.status || '';
+
+        if (r >= 8.2 && v >= 500) return '💎 Культовый хит (' + r.toFixed(1) + ') — смотреть обязательно';
+        if (r >= 7.7 && v >= 150) return '🔥 Отличный выбор (' + r.toFixed(1) + ') — зрители в восторге';
+        if (status === 'Returning Series') return '⚡ Активный онгоинг — выходит сейчас';
+        if (rt > 0 && rt <= 95 && r >= 6.8) return '🍿 Идеально на один вечер (' + rt + ' мин • ★ ' + r.toFixed(1) + ')';
+        if (r >= 7.0) return '✅ Крепкий тайтл (' + r.toFixed(1) + ') — стоит дать шанс';
+        if (r > 0 && r < 6.0 && v >= 50) return '⚠️ Спорный рейтинг (' + r.toFixed(1) + ') — на любителя';
+        return '';
+    }
+
+    function callGeminiAi(promptText, onSuccess, onError) {
+        var apiKey = (getSetting('suite_gemini_key') || '').trim();
+        if (!apiKey) {
+            notify('🤖 Укажите ваш Gemini API Key в Настройки → Lampa Suite v3.0');
+            if (onError) onError('no_key');
+            return;
+        }
+
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', url, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.timeout = 20000;
+
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    var json = JSON.parse(xhr.responseText);
+                    var text = '';
+                    if (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) {
+                        text = json.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('');
+                    }
+                    if (text) onSuccess(text);
+                    else if (onError) onError('empty');
+                } catch (e) {
+                    if (onError) onError('parse');
+                }
+            } else {
+                if (onError) onError('http_' + xhr.status);
+            }
+        };
+        xhr.onerror = function () { if (onError) onError('network'); };
+        xhr.ontimeout = function () { if (onError) onError('timeout'); };
+
+        var body = JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }]
+        });
+        xhr.send(body);
+    }
+
+    function parseAiJsonArray(rawText) {
+        try {
+            var start = rawText.indexOf('[');
+            var end = rawText.lastIndexOf(']');
+            if (start !== -1 && end !== -1 && end > start) {
+                return JSON.parse(rawText.slice(start, end + 1));
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function openAiPickedTitle(item) {
+        var q = item.search || item.title || '';
+        var media = item.media === 'tv' ? 'tv' : 'movie';
+        notify('🔍 Ищем в TMDB: ' + item.title);
+
+        fetchTmdb('search/' + media + '?query=' + encodeURIComponent(q), 1, function (data) {
+            var list = (data && data.results) ? data.results : [];
+            if (list.length) {
+                openCardDirectly(list[0], media);
+                return;
+            }
+            // Запасной поиск по другому типу
+            var alt = media === 'tv' ? 'movie' : 'tv';
+            fetchTmdb('search/' + alt + '?query=' + encodeURIComponent(q), 1, function (data2) {
+                var list2 = (data2 && data2.results) ? data2.results : [];
+                if (list2.length) openCardDirectly(list2[0], alt);
+                else notify('Не найдено в TMDB: ' + item.title);
+            }, function () { notify('Ошибка TMDB'); });
+        }, function () {
+            notify('Ошибка TMDB');
+        });
+    }
+
+    function openAiAdvisor() {
+        if (!Lampa.Input || !Lampa.Input.edit) {
+            notify('Ввод текста недоступен');
+            return;
+        }
+        Lampa.Input.edit({
+            title: '🤖 ИИ-Советник: опишите, что хотите посмотреть',
+            value: '',
+            free: true,
+            nosave: true
+        }, function (query) {
+            if (!query || !query.trim()) return;
+            notify('🤖 Gemini AI подбирает 5 вариантов...');
+
+            var prompt = 'Ты эксперт по кино, сериалам, аниме и дорамам. Пользователь просит: "' + query.trim() + '". ' +
+                'Подбери ровно 5 самых точных рекомендаций. Верни ТОЛЬКО валидный JSON-массив без markdown и лишнего текста в формате: ' +
+                '[{"title":"Русское название","search":"Original English or Japanese title for TMDB","media":"movie или tv","reason":"Коротко до 90 символов на русском, почему подходит"}]';
+
+            callGeminiAi(prompt, function (text) {
+                var arr = parseAiJsonArray(text);
+                if (!arr || !arr.length) {
+                    notify('ИИ вернул нестандартный ответ, попробуйте переформулировать');
+                    return;
+                }
+                var items = arr.map(function (it, idx) {
+                    return {
+                        title: (idx + 1) + '. ' + (it.title || it.search),
+                        subtitle: it.reason || '',
+                        aiItem: it
+                    };
+                });
+                Lampa.Select.show({
+                    title: '🤖 Рекомендации Gemini AI',
+                    items: items,
+                    onSelect: function (sel) {
+                        openAiPickedTitle(sel.aiItem);
+                    },
+                    onBack: function () {
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            }, function (err) {
+                if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+            });
+        });
+    }
+
+    function openAiPlotFinder() {
+        if (!Lampa.Input || !Lampa.Input.edit) return;
+        Lampa.Input.edit({
+            title: '🔍 ИИ-Поиск по сюжету: опишите сцену или идею',
+            value: '',
+            free: true,
+            nosave: true
+        }, function (query) {
+            if (!query || !query.trim()) return;
+            notify('🔍 Gemini AI ищет по вашему описанию...');
+
+            var prompt = 'Пользователь пытается вспомнить фильм, сериал, аниме или дораму по описанию: "' + query.trim() + '". ' +
+                'Назови 3 наиболее вероятных варианта. Верни ТОЛЬКО валидный JSON-массив без markdown: ' +
+                '[{"title":"Русское название (Год)","search":"Original title for TMDB","media":"movie или tv","reason":"Почему это именно он (до 95 символов)"}]';
+
+            callGeminiAi(prompt, function (text) {
+                var arr = parseAiJsonArray(text);
+                if (!arr || !arr.length) {
+                    notify('Не удалось распознать ответ ИИ');
+                    return;
+                }
+                var items = arr.map(function (it, idx) {
+                    return {
+                        title: (idx + 1) + '. ' + (it.title || it.search),
+                        subtitle: it.reason || '',
+                        aiItem: it
+                    };
+                });
+                Lampa.Select.show({
+                    title: '🔍 Найденные варианты (Gemini AI)',
+                    items: items,
+                    onSelect: function (sel) {
+                        openAiPickedTitle(sel.aiItem);
+                    },
+                    onBack: function () {
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            }, function (err) {
+                if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+            });
+        });
+    }
+
+    function openAiCardReview(movie) {
+        var title = movie.title || movie.name || '';
+        var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+        notify('🤖 Gemini AI анализирует «' + title + '»...');
+
+        var prompt = 'Дай короткий, живой и честный разбор без спойлеров для "' + title + '" (' + yr + ') на русском языке (максимум 4 коротких абзаца): ' +
+            '1) Главная фишка, 2) Кому точно зайдёт, 3) Возможные минусы, 4) Итоговый вердикт.';
+
+        callGeminiAi(prompt, function (text) {
+            var safeHtml = $('<div style="padding: 1em; line-height: 1.5; font-size: 1.05em; white-space: pre-wrap;"></div>').text(text.trim());
+            if (Lampa.Modal && Lampa.Modal.open) {
+                Lampa.Modal.open({
+                    title: '🤖 ИИ-разбор: ' + title,
+                    html: safeHtml,
+                    size: 'medium',
+                    onBack: function () {
+                        Lampa.Modal.close();
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            } else {
+                notify(text.slice(0, 140));
+            }
+        }, function (err) {
+            if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+        });
+    }
+
+    // --- ФОНОВЫЙ ЭМБИЕНТ МЕНЮ (PS5 VIBES) + ТАКТИЛЬНЫЕ ЗВУКИ ПУЛЬТА ---
+    var uiAudioCtx = null;
+    var ambientGain = null;
+    var ambientOscs = [];
+
+    function getUiAudioCtx() {
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            if (!uiAudioCtx) uiAudioCtx = new AC();
+            if (uiAudioCtx.state === 'suspended' && uiAudioCtx.resume) uiAudioCtx.resume();
+            return uiAudioCtx;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function stopMenuAmbientAudio() {
+        try {
+            if (ambientGain && uiAudioCtx) {
+                ambientGain.gain.setTargetAtTime(0.0001, uiAudioCtx.currentTime, 0.3);
+            }
+            setTimeout(function () {
+                ambientOscs.forEach(function (o) { try { o.stop(); } catch (e) {} });
+                ambientOscs = [];
+            }, 600);
+        } catch (e) {}
+    }
+
+    function syncMenuAmbientAudio() {
+        var enabled = !!getSetting('suite_menu_ambient');
+        if (!enabled || playerActiveFlag) {
+            stopMenuAmbientAudio();
+            return;
+        }
+        if (ambientOscs.length) return;
+
+        var ctx = getUiAudioCtx();
+        if (!ctx) return;
+
+        try {
+            var filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 340;
+
+            ambientGain = ctx.createGain();
+            ambientGain.gain.value = 0.001;
+            ambientGain.gain.setTargetAtTime(0.025, ctx.currentTime, 1.2);
+
+            filter.connect(ambientGain);
+            ambientGain.connect(ctx.destination);
+
+            // Тёплый космический аккорд (C2 + G2 + B2)
+            [65.41, 98.0, 123.47].forEach(function (freq) {
+                var osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                osc.connect(filter);
+                osc.start();
+                ambientOscs.push(osc);
+            });
+        } catch (e) {}
+    }
+
+    function playTactileClick(isEnter) {
+        if (!getSetting('suite_ui_sounds') || playerActiveFlag) return;
+        var ctx = getUiAudioCtx();
+        if (!ctx) return;
+        try {
+            var osc = ctx.createOscillator();
+            var g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = isEnter ? 540 : 320;
+            g.gain.setValueAtTime(0.035, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (isEnter ? 0.055 : 0.03));
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.06);
+        } catch (e) {}
+    }
+
+    function initUiSounds() {
+        window.addEventListener('keydown', function (e) {
+            var code = e.keyCode || 0;
+            if (code === 13) playTactileClick(true);
+            else if (code === 37 || code === 38 || code === 39 || code === 40) playTactileClick(false);
+            if (getSetting('suite_menu_ambient') && !playerActiveFlag && !ambientOscs.length) {
+                syncMenuAmbientAudio();
+            }
+        }, true);
+
+        if (Lampa.Player && Lampa.Player.listener) {
+            Lampa.Player.listener.follow('start', stopMenuAmbientAudio);
+            Lampa.Player.listener.follow('destroy', function () {
+                setTimeout(syncMenuAmbientAudio, 500);
+            });
+        }
+    }
+
     function startPlugin() {
         if (window[PLUGIN_ID + '_loaded']) return;
         window[PLUGIN_ID + '_loaded'] = true;
@@ -4650,6 +5146,7 @@
         initRatingTrafficLight();
         initScreensaver();
         initHomeQuickTiles();
+        initUiSounds();
         syncMenuAndHeader();
 
         // Радар новинок при запуске (через 6 секунд после старта, чтобы не тормозить загрузку)
