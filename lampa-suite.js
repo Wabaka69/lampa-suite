@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.7.2';
+    var PLUGIN_VERSION = '2.8.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -28,6 +28,7 @@
         suite_full_skin: 'tokyo',
         suite_player_skin: 'tokyo',
         suite_clean_menu: true,
+        suite_home_tiles: true,
         suite_rating_traffic: true,
         suite_theme: 'default',
         suite_accent: 'default',
@@ -1044,6 +1045,12 @@
         css.push('.lampa-ss-clock { font-size: 5.5em; font-weight: 800; color: #fff; letter-spacing: -0.03em; line-height: 1; }');
         css.push('.lampa-ss-title { font-size: 1.8em; font-weight: 600; color: #ff8fab; margin-top: 0.35em; }');
         css.push('.lampa-ss-hint { font-size: 0.9em; opacity: 0.6; color: #fff; margin-top: 0.6em; }');
+        css.push('.lampa-suite-tiles-wrap { display: flex; flex-wrap: nowrap; gap: 0.75em; padding: 0.4em 1.5em 1.2em 1.5em; overflow-x: auto; }');
+        css.push('.lampa-suite-tile { flex: 1 0 11.5em; background: linear-gradient(135deg, rgba(255, 77, 141, 0.16), rgba(18, 20, 30, 0.96)); border: 1px solid rgba(255, 77, 141, 0.3); border-radius: 16px; padding: 0.95em 1.05em; cursor: pointer; box-sizing: border-box; }');
+        css.push('.lampa-suite-tile.focus, .lampa-suite-tile.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; border-color: #ffffff !important; color: #ffffff !important; }');
+        css.push('.lampa-suite-tile__ico { font-size: 1.55em; line-height: 1; margin-bottom: 0.35em; }');
+        css.push('.lampa-suite-tile__title { font-size: 1.02em; font-weight: 800; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
+        css.push('.lampa-suite-tile__sub { font-size: 0.76em; opacity: 0.75; color: #ffffff; margin-top: 0.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
 
         // Антиспойлер для сериалов
         if (getSetting('suite_mod_card_info') && getSetting('suite_antispoiler')) {
@@ -1487,6 +1494,9 @@
         });
 
         var items = [
+            { title: '🧠 Кино-психолог (4 вопроса → 3 попадания)', subtitle: 'Интерактивный подбор под твоё состояние прямо сейчас', special: 'psychologist' },
+            { title: '🎭 Гид по Мультивселенным и Хронологии', subtitle: 'Fate, Monogatari, JoJo, Marvel, Звёздные войны, LOTR', special: 'multiverse' },
+            { title: '🌍 Кино-Карта Мира (по регионам)', subtitle: 'Азия, Европа, Латинская Америка, Океания', special: 'worldmap' },
             { title: '✨ Потому что вы смотрели... (Персонально)', subtitle: 'Умная лента по вашей истории просмотров', special: 'because' },
             { title: '🌸 Сезонный трекер Аниме (Зима / Весна / Лето / Осень)', subtitle: 'Выбор аниме по конкретному сезону и году', special: 'anime_season' },
             { title: '🗓️ Календарь кинопремьер (с обратным отсчётом)', subtitle: 'Громкие релизы ближайших 30 дней', special: 'premieres' },
@@ -1508,6 +1518,18 @@
             title: 'Подборки (Lampa Suite)',
             items: items,
             onSelect: function (selected) {
+                if (selected.special === 'psychologist') {
+                    openCinemaPsychologist();
+                    return;
+                }
+                if (selected.special === 'multiverse') {
+                    openMultiverseGuides();
+                    return;
+                }
+                if (selected.special === 'worldmap') {
+                    openWorldCinemaMap();
+                    return;
+                }
                 if (selected.special === 'because') {
                     openBecauseYouWatched();
                     return;
@@ -1883,8 +1905,9 @@
 
     function openGamesHub() {
         Lampa.Select.show({
-            title: '🎲 Кино-рулетка и Игры',
+            title: '🎲 Рулетка и Игры',
             items: [
+                { title: '🧠 Кино-психолог (4 вопроса → 3 попадания)', subtitle: 'Угадаю, что ты хочешь посмотреть прямо сейчас', act: 'psychologist' },
                 { title: '🌟 Фильм дня', subtitle: 'Ежедневная топовая рекомендация', act: 'day' },
                 { title: '🎲 Кино-рулетка (по жанрам и Избранному)', subtitle: 'Мгновенный случайный фильм', act: 'roulette' },
                 { title: '🏆 Кино-Баттл (Турнир 8 фильмов)', subtitle: 'Сетка 1-на-1 до чемпиона вечера', act: 'battle' },
@@ -1892,7 +1915,8 @@
                 { title: '🙈 Слепой выбор (Blind Date)', subtitle: 'Выбор по описанию без названия и постера', act: 'blind' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'day') openMovieOfTheDay();
+                if (sel.act === 'psychologist') openCinemaPsychologist();
+                else if (sel.act === 'day') openMovieOfTheDay();
                 else if (sel.act === 'battle') openMovieBattle();
                 else if (sel.act === 'tinder') openMovieTinder();
                 else if (sel.act === 'blind') openBlindDate();
@@ -3527,6 +3551,12 @@
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
+            param: { name: 'suite_home_tiles', type: 'trigger', default: DEFAULTS.suite_home_tiles },
+            field: { name: 'Панель быстрых плиток на Главной', description: 'Ряд красивых плиток сверху Главной (Фильм дня, Кино-психолог, Аниме, Мультивселенные)' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
             param: { name: 'suite_clean_menu', type: 'trigger', default: DEFAULTS.suite_clean_menu },
             field: { name: 'Чистое меню (только Главная + Lampa Suite)', description: 'Убирает все лишние нативные вкладки Lampa из левого меню' },
             onChange: applyStyles
@@ -4207,6 +4237,404 @@
         resetScreensaverIdle();
     }
 
+    // =========================================================================
+    // НОВЫЕ ТОП-МОДУЛИ v2.8: КИНО-ПСИХОЛОГ, МУЛЬТИВСЕЛЕННЫЕ, КИНО-КАРТА, ПЛИТКИ НА ГЛАВНОЙ
+    // =========================================================================
+
+    // --- #1 КИНО-ПСИХОЛОГ (4 ВОПРОСА -> 3 ИДЕАЛЬНЫХ ПОПАДАНИЯ) ---
+    function openCinemaPsychologist() {
+        var ans = { energy: '', vibe: '', company: '', format: 'movie' };
+
+        function showResult() {
+            notify('🧠 Кино-психолог подбирает 3 идеальных варианта...');
+            var isAnime = ans.format === 'anime';
+            var media = (ans.format === 'tv' || isAnime) ? 'tv' : 'movie';
+            var params = ['vote_average.gte=7.0', 'sort_by=popularity.desc'];
+
+            var genreList = [];
+            if (isAnime) {
+                genreList.push('16');
+                params.push('with_origin_country=JP');
+                params.push('vote_count.gte=50');
+            } else {
+                params.push('without_genres=16');
+                params.push(media === 'tv' ? 'vote_count.gte=120' : 'vote_count.gte=400');
+            }
+
+            if (ans.vibe === 'dark') genreList.push(media === 'tv' ? '9648' : '53');
+            else if (ans.vibe === 'fun') genreList.push('35');
+            else if (ans.vibe === 'epic') genreList.push(media === 'tv' ? '10765' : '878');
+            else if (ans.vibe === 'warm') genreList.push('18');
+
+            if (ans.energy === 'adrenaline' && !isAnime) genreList.push(media === 'tv' ? '10759' : '28');
+            if (ans.format === 'short' && media === 'movie') params.push('with_runtime.lte=98&with_runtime.gte=65');
+
+            if (genreList.length) params.push('with_genres=' + genreList.join(','));
+
+            var page = Math.floor(Math.random() * 4) + 1;
+            var url = 'discover/' + media + '?' + params.join('&');
+
+            fetchTmdb(url, page, function (data) {
+                var list = filterOutBlacklisted((data && data.results) ? data.results : []);
+                if (list.length < 3) {
+                    fetchTmdb(url, 1, function (fb) {
+                        presentTop3(filterOutBlacklisted((fb && fb.results) ? fb.results : []), media);
+                    }, function () { notify('Ошибка TMDB'); });
+                    return;
+                }
+                presentTop3(list, media);
+            }, function () {
+                notify('Ошибка подключения к TMDB');
+            });
+        }
+
+        function presentTop3(list, media) {
+            if (!list.length) {
+                notify('Не нашлось совпадений — попробуйте другие ответы');
+                return;
+            }
+            list.sort(function () { return Math.random() - 0.5; });
+            var top3 = list.slice(0, 3);
+            var items = top3.map(function (m, i) {
+                var yr = (m.release_date || m.first_air_date || '').slice(0, 4);
+                var rt = m.vote_average ? m.vote_average.toFixed(1) : '?';
+                return {
+                    title: (i + 1) + '. ' + (m.title || m.name) + (yr ? ' (' + yr + ')' : '') + ' • ★ ' + rt,
+                    subtitle: (m.overview || 'Идеально подходит под твой настрой').slice(0, 115),
+                    movie: m
+                };
+            });
+            items.push({ title: '🔄 Подобрать ещё 3 варианта', again: true });
+
+            Lampa.Select.show({
+                title: '🧠 Твои 3 идеальных попадания',
+                items: items,
+                onSelect: function (sel) {
+                    if (sel.again) showResult();
+                    else openCardDirectly(sel.movie, media);
+                },
+                onBack: function () {
+                    Lampa.Controller.toggle('content');
+                }
+            });
+        }
+
+        function q4() {
+            Lampa.Select.show({
+                title: '🧠 Кино-психолог (4/4): Сколько есть времени?',
+                items: [
+                    { title: '⏱️ Короткий фильм (до 95 мин)', val: 'short' },
+                    { title: '🎬 Полноценный фильм', val: 'movie' },
+                    { title: '📺 Залипнуть в сериал', val: 'tv' },
+                    { title: '🎌 Залипнуть в аниме', val: 'anime' }
+                ],
+                onSelect: function (s) { ans.format = s.val; showResult(); },
+                onBack: q3
+            });
+        }
+
+        function q3() {
+            Lampa.Select.show({
+                title: '🧠 Кино-психолог (3/4): С кем смотришь?',
+                items: [
+                    { title: '🎧 Один — полное погружение', val: 'solo' },
+                    { title: '💑 Вдвоём', val: 'pair' },
+                    { title: '🎉 С друзьями / компанией', val: 'party' }
+                ],
+                onSelect: function (s) { ans.company = s.val; q4(); },
+                onBack: q2
+            });
+        }
+
+        function q2() {
+            Lampa.Select.show({
+                title: '🧠 Кино-психолог (2/4): Какую атмосферу хочешь?',
+                items: [
+                    { title: '🌑 Мрачную, с интригой и твистами', val: 'dark' },
+                    { title: '🚀 Эпичную (Sci-Fi / Фэнтези / Космос)', val: 'epic' },
+                    { title: '😂 Лёгкую и весёлую', val: 'fun' },
+                    { title: '❤️ Душевную и глубокую', val: 'warm' }
+                ],
+                onSelect: function (s) { ans.vibe = s.val; q3(); },
+                onBack: q1
+            });
+        }
+
+        function q1() {
+            Lampa.Select.show({
+                title: '🧠 Кино-психолог (1/4): Как ты себя чувствуешь?',
+                items: [
+                    { title: '⚡ Хочу адреналин и драйв', val: 'adrenaline' },
+                    { title: '🛋️ Устал, хочу отключить мозг', val: 'chill' },
+                    { title: '🧩 Бодрый, хочу поломать голову', val: 'smart' },
+                    { title: '🌧️ Хочу сильных эмоций', val: 'feel' }
+                ],
+                onSelect: function (s) { ans.energy = s.val; q2(); },
+                onBack: function () { Lampa.Controller.toggle('content'); }
+            });
+        }
+
+        q1();
+    }
+
+    // --- #4 ГИД ПО МУЛЬТИВСЕЛЕННЫМ И ХРОНОЛОГИИ ---
+    var MULTIVERSE_GUIDES = [
+        {
+            title: '⚔️ Fate (Аниме — правильный порядок)',
+            subtitle: '5 ключевых частей без спойлеров',
+            steps: [
+                { label: '1. Fate/stay night: Unlimited Blade Works (2014)', q: 'Fate/stay night: Unlimited Blade Works', media: 'tv' },
+                { label: '2. Fate/stay night: Heaven\'s Feel I. Presage Flower', q: 'Fate/stay night: Heaven\'s Feel', media: 'movie' },
+                { label: '3. Fate/stay night: Heaven\'s Feel II. Lost Butterfly', q: 'Lost Butterfly', media: 'movie' },
+                { label: '4. Fate/stay night: Heaven\'s Feel III. Spring Song', q: 'Spring Song', media: 'movie' },
+                { label: '5. Fate/Zero (Приквел — смотреть после основного)', q: 'Fate/Zero', media: 'tv' }
+            ]
+        },
+        {
+            title: '🌸 Monogatari Series (Аниме — порядок выхода)',
+            subtitle: 'Главные арки истории Арараги',
+            steps: [
+                { label: '1. Bakemonogatari (Истории монстров)', q: 'Bakemonogatari', media: 'tv' },
+                { label: '2. Kizumonogatari I: Tekketsu (Фильм 1)', q: 'Kizumonogatari', media: 'movie' },
+                { label: '3. Nisemonogatari (Истории подделок)', q: 'Nisemonogatari', media: 'tv' },
+                { label: '4. Monogatari Series: Second Season', q: 'Monogatari Series: Second Season', media: 'tv' },
+                { label: '5. Owarimonogatari (Истории финала)', q: 'Owarimonogatari', media: 'tv' }
+            ]
+        },
+        {
+            title: '⭐ Невероятные приключения ДжоДжо (JoJo)',
+            subtitle: 'Все части по порядку от Джонатана до Джолин',
+            steps: [
+                { label: '1. JoJo\'s Bizarre Adventure (Части 1–2: Phantom Blood & Battle Tendency)', q: 'JoJo\'s Bizarre Adventure', media: 'tv' },
+                { label: '2. Stardust Crusaders (Часть 3)', q: 'Stardust Crusaders', media: 'tv' },
+                { label: '3. Diamond Is Unbreakable (Часть 4)', q: 'Diamond Is Unbreakable', media: 'tv' },
+                { label: '4. Golden Wind (Часть 5)', q: 'Golden Wind', media: 'tv' },
+                { label: '5. Stone Ocean (Часть 6)', q: 'Stone Ocean', media: 'tv' }
+            ]
+        },
+        {
+            title: '💍 Средиземье: Хоббит + Властелин колец (Хронология)',
+            subtitle: '6 фильмов от похода Бильбо до Роковой горы',
+            steps: [
+                { label: '1. Хоббит: Нежданное путешествие (2012)', q: 'The Hobbit: An Unexpected Journey', media: 'movie' },
+                { label: '2. Хоббит: Пустошь Смауга (2013)', q: 'The Hobbit: The Desolation of Smaug', media: 'movie' },
+                { label: '3. Хоббит: Битва пяти воинств (2014)', q: 'The Hobbit: The Battle of the Five Armies', media: 'movie' },
+                { label: '4. Властелин колец: Братство кольца (2001)', q: 'The Lord of the Rings: The Fellowship of the Ring', media: 'movie' },
+                { label: '5. Властелин колец: Две крепости (2002)', q: 'The Lord of the Rings: The Two Towers', media: 'movie' },
+                { label: '6. Властелин колец: Возвращение короля (2003)', q: 'The Lord of the Rings: The Return of the King', media: 'movie' }
+            ]
+        },
+        {
+            title: '🌌 Звёздные войны (Хронология сюжета)',
+            subtitle: 'От Эпизода I и Изгоя-один до Эпизода IX',
+            steps: [
+                { label: '1. Эпизод I: Скрытая угроза (1999)', q: 'Star Wars: Episode I - The Phantom Menace', media: 'movie' },
+                { label: '2. Эпизод II: Атака клонов (2002)', q: 'Star Wars: Episode II - Attack of the Clones', media: 'movie' },
+                { label: '3. Эпизод III: Месть ситхов (2005)', q: 'Star Wars: Episode III - Revenge of the Sith', media: 'movie' },
+                { label: '4. Изгой-один: Звёздные войны (2016)', q: 'Rogue One: A Star Wars Story', media: 'movie' },
+                { label: '5. Эпизод IV: Новая надежда (1977)', q: 'Star Wars', media: 'movie' },
+                { label: '6. Эпизод V: Империя наносит ответный удар (1980)', q: 'The Empire Strikes Back', media: 'movie' },
+                { label: '7. Эпизод VI: Возвращение джедая (1983)', q: 'Return of the Jedi', media: 'movie' }
+            ]
+        },
+        {
+            title: '🛡️ Marvel (MCU — Сага Бесконечности, главные фильмы)',
+            subtitle: 'Ключевые главы от Железного человека до Финала',
+            steps: [
+                { label: '1. Первый мститель (2011)', q: 'Captain America: The First Avenger', media: 'movie' },
+                { label: '2. Железный человек (2008)', q: 'Iron Man', media: 'movie' },
+                { label: '3. Мстители (2012)', q: 'The Avengers', media: 'movie' },
+                { label: '4. Стражи Галактики (2014)', q: 'Guardians of the Galaxy', media: 'movie' },
+                { label: '5. Первый мститель: Противостояние (2016)', q: 'Captain America: Civil War', media: 'movie' },
+                { label: '6. Тор: Рагнарёк (2017)', q: 'Thor: Ragnarok', media: 'movie' },
+                { label: '7. Мстители: Война бесконечности (2018)', q: 'Avengers: Infinity War', media: 'movie' },
+                { label: '8. Мстители: Финал (2019)', q: 'Avengers: Endgame', media: 'movie' }
+            ]
+        },
+        {
+            title: '👻 Вселенная Заклятия (Хронология ужасов)',
+            subtitle: 'От Проклятия монахини до Заклятия 3',
+            steps: [
+                { label: '1. Проклятие монахини (2018)', q: 'The Nun', media: 'movie' },
+                { label: '2. Проклятие Аннабель: Зарождение зла (2017)', q: 'Annabelle: Creation', media: 'movie' },
+                { label: '3. Проклятие Аннабель (2014)', q: 'Annabelle', media: 'movie' },
+                { label: '4. Заклятие (2013)', q: 'The Conjuring', media: 'movie' },
+                { label: '5. Заклятие 2 (2016)', q: 'The Conjuring 2', media: 'movie' },
+                { label: '6. Заклятие 3: По воле дьявола (2021)', q: 'The Conjuring: The Devil Made Me Do It', media: 'movie' }
+            ]
+        }
+    ];
+
+    function openMultiverseGuides() {
+        var items = MULTIVERSE_GUIDES.map(function (g, i) {
+            return { title: g.title, subtitle: g.subtitle, idx: i };
+        });
+
+        Lampa.Select.show({
+            title: '🎭 Гид по Мультивселенным',
+            items: items,
+            onSelect: function (sel) {
+                var guide = MULTIVERSE_GUIDES[sel.idx];
+                var stepItems = guide.steps.map(function (st) {
+                    return { title: st.label, subtitle: st.media === 'tv' ? 'Сериал / Аниме' : 'Фильм', step: st };
+                });
+                Lampa.Select.show({
+                    title: guide.title,
+                    items: stepItems,
+                    onSelect: function (chosen) {
+                        var st = chosen.step;
+                        notify('🔍 Открываем: ' + st.label);
+                        fetchTmdb('search/' + st.media + '?query=' + encodeURIComponent(st.q), 1, function (data) {
+                            var res = (data && data.results) ? data.results : [];
+                            if (!res.length) {
+                                notify('Не найдено в TMDB');
+                                return;
+                            }
+                            openCardDirectly(res[0], st.media);
+                        }, function () {
+                            notify('Ошибка поиска в TMDB');
+                        });
+                    },
+                    onBack: openMultiverseGuides
+                });
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('content');
+            }
+        });
+    }
+
+    // --- #10 КИНО-КАРТА МИРА (ПО РЕГИОНАМ) ---
+    var WORLD_REGIONS = [
+        {
+            title: '🌏 Азия',
+            subtitle: 'Корея, Япония, Гонконг, Тайвань, Таиланд, Индия',
+            countries: [
+                { title: '🇰🇷 Южная Корея (Шедевры кино)', code: 'KR', media: 'movie' },
+                { title: '🇯🇵 Япония (Кино без аниме)', code: 'JP', media: 'movie', noAnim: true },
+                { title: '🇭🇰 Гонконг (Боевики и нуар)', code: 'HK', media: 'movie' },
+                { title: '🇹🇼 Тайвань', code: 'TW', media: 'movie' },
+                { title: '🇹🇭 Таиланд (Триллеры и экшен)', code: 'TH', media: 'movie' },
+                { title: '🇮🇳 Индия (Топ хиты)', code: 'IN', media: 'movie' }
+            ]
+        },
+        {
+            title: '🇪🇺 Европа',
+            subtitle: 'Скандинавия, Испания, Франция, Британия, Италия, Германия',
+            countries: [
+                { title: '❄️ Скандинавия (Швеция, Норвегия, Дания)', code: 'SE|NO|DK|FI', media: 'movie' },
+                { title: '🇪🇸 Испания (Триллеры и драмы)', code: 'ES', media: 'movie' },
+                { title: '🇫🇷 Франция', code: 'FR', media: 'movie' },
+                { title: '🇬🇧 Великобритания', code: 'GB', media: 'movie' },
+                { title: '🇮🇹 Италия', code: 'IT', media: 'movie' },
+                { title: '🇩🇪 Германия', code: 'DE', media: 'movie' }
+            ]
+        },
+        {
+            title: '🌎 Латинская Америка',
+            subtitle: 'Мексика, Аргентина, Бразилия',
+            countries: [
+                { title: '🇲🇽 Мексика', code: 'MX', media: 'movie' },
+                { title: '🇦🇷 Аргентина (Сильные триллеры)', code: 'AR', media: 'movie' },
+                { title: '🇧🇷 Бразилия', code: 'BR', media: 'movie' }
+            ]
+        },
+        {
+            title: '🌐 Северная Америка и Океания',
+            subtitle: 'США, Канада, Австралия, Новая Зеландия',
+            countries: [
+                { title: '🇺🇸 США', code: 'US', media: 'movie' },
+                { title: '🇨🇦 Канада', code: 'CA', media: 'movie' },
+                { title: '🇦🇺 Австралия и Новая Зеландия', code: 'AU|NZ', media: 'movie' }
+            ]
+        }
+    ];
+
+    function openWorldCinemaMap() {
+        var rItems = WORLD_REGIONS.map(function (r, idx) {
+            return { title: r.title, subtitle: r.subtitle, idx: idx };
+        });
+
+        Lampa.Select.show({
+            title: '🌍 Кино-Карта Мира — Регион',
+            items: rItems,
+            onSelect: function (rs) {
+                var reg = WORLD_REGIONS[rs.idx];
+                var cItems = reg.countries.map(function (c) {
+                    return { title: c.title, subtitle: 'Лучшие фильмы региона', country: c };
+                });
+                function showCountries() {
+                    Lampa.Select.show({
+                        title: reg.title,
+                        items: cItems,
+                        onSelect: function (cs) {
+                            var c = cs.country;
+                            var url = 'discover/' + c.media + '?with_origin_country=' + c.code + (c.noAnim ? '&without_genres=16' : '') + '&vote_average.gte=6.8&vote_count.gte=60&sort_by=vote_average.desc';
+                            askSortAndOpenCollection({ title: c.title, media: c.media, url: url }, showCountries);
+                        },
+                        onBack: openWorldCinemaMap
+                    });
+                }
+                showCountries();
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('content');
+            }
+        });
+    }
+
+    // --- #9 ПАНЕЛЬ БЫСТРЫХ ПЛИТОК НА ГЛАВНОЙ ---
+    function injectHomeTiles(render) {
+        if (!getSetting('suite_home_tiles')) return;
+        if (!render || !render.length || render.find('.lampa-suite-tiles-wrap').length) return;
+
+        var scrollBody = render.find('.scroll__body').first();
+        if (!scrollBody.length) return;
+
+        var tiles = [
+            { ico: '🧠', title: 'Кино-психолог', sub: '4 вопроса → 3 хита', fn: openCinemaPsychologist },
+            { ico: '🌟', title: 'Фильм дня', sub: 'Топ на сегодня', fn: openMovieOfTheDay },
+            { ico: '🎌', title: 'Аниме сезона', sub: 'Свежие онгоинги', fn: function () { openSuiteSection('anime'); } },
+            { ico: '🫰', title: 'Новые дорамы', sub: 'K-Drama и Азия', fn: function () { openSuiteSection('dorama'); } },
+            { ico: '🎭', title: 'Мультивселенные', sub: 'Гиды хронологии', fn: openMultiverseGuides },
+            { ico: '🌍', title: 'Кино-Карта', sub: 'Шедевры мира', fn: openWorldCinemaMap }
+        ];
+
+        var wrap = $('<div class="lampa-suite-tiles-wrap"></div>');
+        tiles.forEach(function (t) {
+            var el = $(
+                '<div class="lampa-suite-tile selector">' +
+                    '<div class="lampa-suite-tile__ico">' + t.ico + '</div>' +
+                    '<div class="lampa-suite-tile__title">' + t.title + '</div>' +
+                    '<div class="lampa-suite-tile__sub">' + t.sub + '</div>' +
+                '</div>'
+            );
+            el.on('hover:enter', t.fn);
+            wrap.append(el);
+        });
+
+        scrollBody.prepend(wrap);
+    }
+
+    function initHomeQuickTiles() {
+        Lampa.Listener.follow('activity', function (e) {
+            if (e.type === 'start' || e.type === 'complite' || e.type === 'complete') {
+                if (e.component === 'main' && e.object && e.object.activity) {
+                    setTimeout(function () {
+                        injectHomeTiles(e.object.activity.render());
+                    }, 350);
+                }
+            }
+        });
+        // Если Главная уже открыта при загрузке плагина
+        setTimeout(function () {
+            var active = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+            if (active && active.component === 'main' && active.activity && active.activity.render) {
+                injectHomeTiles(active.activity.render());
+            }
+        }, 1200);
+    }
+
     function startPlugin() {
         if (window[PLUGIN_ID + '_loaded']) return;
         window[PLUGIN_ID + '_loaded'] = true;
@@ -4220,6 +4648,7 @@
         initPlayerProFeatures();
         initRatingTrafficLight();
         initScreensaver();
+        initHomeQuickTiles();
         syncMenuAndHeader();
 
         // Радар новинок при запуске (через 6 секунд после старта, чтобы не тормозить загрузку)
