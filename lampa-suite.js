@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.5.0';
+    var PLUGIN_VERSION = '3.6.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -28,7 +28,7 @@
         suite_full_skin: 'tokyo',
         suite_player_skin: 'tokyo',
         suite_clean_menu: true,
-        suite_home_tiles: true,
+        suite_home_tiles: false,
         suite_rating_traffic: true,
         suite_ongoing_badges: true,
         suite_theme: 'default',
@@ -909,8 +909,8 @@
             s.push('.menu__item { border-radius: 12px !important; margin: 0.2em 0 !important; padding: 0.62em 0.76em !important; }');
             s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; transform: none !important; }');
 
-            // Заголовки рядов и карточки TOKYO+ (быстрые, без тяжёлых теней и анимаций)
-            s.push('.items-line__title { font-weight: 800 !important; font-size: 1.35em !important; color: #f8fafc !important; border-left: 4px solid #ff4d8d !important; padding-left: 0.55em !important; }');
+            // Заголовки рядов и карточки TOKYO+ (компактный размер шрифта, без лагов)
+            s.push('.items-line__title { font-weight: 700 !important; font-size: 1.12em !important; color: #f8fafc !important; border-left: 3.5px solid #ff4d8d !important; padding-left: 0.5em !important; }');
             s.push('.card__view, .card__img { border-radius: 14px !important; }');
             s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.04) !important; box-shadow: 0 0 0 2.5px #ff4d8d !important; }');
             s.push('.card.focus .card__view::after { border-color: #ff4d8d !important; border-radius: 14px !important; }');
@@ -1049,7 +1049,7 @@
         css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
         css.push('.lampa-suite-ep-badge { position: absolute; left: 0.45em; bottom: 0.45em; right: 0.45em; background: rgba(12, 14, 22, 0.9); border: 1px solid rgba(255, 77, 141, 0.55); color: #ffe4ee; font-size: 0.72em; font-weight: 700; padding: 0.22em 0.5em; border-radius: 8px; text-align: center; z-index: 4; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 4; display: none; }');
-        css.push('body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info, body.lampa-suite-hud-hidden #lampa-suite-pause-dim { opacity: 0 !important; visibility: hidden !important; background: transparent !important; }');
+        css.push('body.lampa-suite-hud-hidden .player > *:not(.player-video), body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info, body.lampa-suite-hud-hidden #lampa-suite-pause-dim, body.lampa-suite-hud-hidden #lampa-suite-next-toast { opacity: 0 !important; visibility: hidden !important; background: transparent !important; }');
         css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
         css.push('#lampa-suite-screensaver { position: fixed; inset: 0; background: #000; z-index: 999999; display: none; background-size: cover; background-position: center; }');
         css.push('.lampa-ss-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.82) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 3em 4em; }');
@@ -3408,7 +3408,7 @@
                     if (!root || !root.length) return;
                     root.find('.items-line').each(function () {
                         var lineTitle = ($(this).find('.items-line__title').text() || '').trim();
-                        if (lineTitle.indexOf('Продолжить просмотр') !== -1) return;
+                        if (lineTitle.indexOf('История просмотра') !== -1) return;
                         var firstCard = $(this).find('.card').first();
                         if (!firstCard.length || firstCard.hasClass('lampa-suite-more-card')) return;
                         firstCard.addClass('lampa-suite-more-card');
@@ -3436,28 +3436,6 @@
                     if (finished < total) return;
 
                     var readyRows = loaded.filter(function (item) { return !!item; });
-
-                    // Вставляем «▶ Продолжить просмотр» строго ВТОРОЙ лентой (после 1-й ленты)
-                    var cwItems = getContinueWatchingList(cfg.id);
-                    if (cwItems.length) {
-                        var cwRow = {
-                            results: cwItems,
-                            title: '▶ Продолжить просмотр',
-                            url: '',
-                            total_pages: 1,
-                            card_events: {
-                                onEnter: function (target, item) {
-                                    openCardDirectly(item, cfg.media);
-                                }
-                            }
-                        };
-                        if (readyRows.length >= 1) {
-                            readyRows.splice(1, 0, cwRow);
-                        } else {
-                            readyRows.unshift(cwRow);
-                        }
-                    }
-
                     self.activity.loader(false);
 
                     if (!readyRows.length) {
@@ -3538,7 +3516,24 @@
                 );
             }
 
-            // 6 - Рулетка
+            // 6 - История (Продолжить просмотр и История просмотра)
+            addMenuBtn(
+                menuList,
+                'lampa_suite_history',
+                'История',
+                '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+                function () {
+                    Lampa.Activity.push({
+                        url: '',
+                        title: 'История и Продолжить просмотр',
+                        component: 'favorite',
+                        type: 'history',
+                        page: 1
+                    });
+                }
+            );
+
+            // 7 - Рулетка
             if (getSetting('suite_mod_games')) {
                 addMenuBtn(
                     menuList,
@@ -4507,6 +4502,21 @@
         }
     }
 
+    function applyInlineVideoPicture() {
+        var vidPic = getSetting('suite_video_picture');
+        var f = 'none';
+        if (vidPic === 'anime') f = 'saturate(1.25) contrast(1.08)';
+        else if (vidPic === 'shadows') f = 'brightness(1.22) contrast(0.95)';
+        else if (vidPic === 'warm') f = 'sepia(0.18) saturate(1.1) brightness(0.96)';
+        else if (vidPic === 'night') f = 'brightness(0.8) contrast(1.04)';
+
+        var vids = document.querySelectorAll('video');
+        for (var i = 0; i < vids.length; i++) {
+            vids[i].style.filter = f;
+            vids[i].style.webkitFilter = f;
+        }
+    }
+
     function openPlayerPictureMenu() {
         var cur = getSetting('suite_video_picture');
         Lampa.Select.show({
@@ -4521,6 +4531,7 @@
             onSelect: function (sel) {
                 Lampa.Storage.set('suite_video_picture', sel.val);
                 applyStyles();
+                applyInlineVideoPicture();
                 notify('🎨 Картинка: ' + sel.title.replace('✅ ', ''));
                 Lampa.Controller.toggle('player');
             },
@@ -4532,19 +4543,33 @@
 
     function openPlayerAudioMenu() {
         var cur = getSetting('suite_audio_mode');
+        var v = document.querySelector('video');
+        var curVol = v ? Math.round((v.volume || 1) * 100) : 100;
         Lampa.Select.show({
-            title: '🎚️ Умный звук (Голос + Анти-взрывы)',
+            title: '🎚️ Звук и Громкость плеера',
             items: [
-                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной кинозал (Голос + Анти-взрывы)', val: 'night' },
-                { title: (cur === 'voice' ? '✅ ' : '') + '🗣️ Усиление голоса (Voice Boost)', val: 'voice' },
-                { title: (cur === 'off' ? '✅ ' : '') + 'Выключен (оригинальный звук)', val: 'off' }
+                { title: (cur === 'night' ? '✅ ' : '') + '🌙 DSP: Ночной (Голос + Анти-взрывы)', val: 'night', kind: 'dsp' },
+                { title: (cur === 'voice' ? '✅ ' : '') + '🗣️ DSP: Усиление голоса', val: 'voice', kind: 'dsp' },
+                { title: (cur === 'off' ? '✅ ' : '') + 'DSP: Выключен', val: 'off', kind: 'dsp' },
+                { title: '🔊 Громкость потока: 100%' + (curVol >= 95 ? ' ✅' : ''), vol: 1.0, kind: 'vol' },
+                { title: '🔉 Громкость потока: 75%' + (curVol >= 70 && curVol < 95 ? ' ✅' : ''), vol: 0.75, kind: 'vol' },
+                { title: '🔈 Громкость потока: 50%' + (curVol < 70 ? ' ✅' : ''), vol: 0.5, kind: 'vol' }
             ],
             onSelect: function (sel) {
-                Lampa.Storage.set('suite_audio_mode', sel.val);
-                var v = document.querySelector('video');
-                if (v) attachNightAudio(v);
-                updateLiveAudioDsp();
-                notify('🎚️ Звук: ' + sel.title.replace('✅ ', ''));
+                var vid = document.querySelector('video');
+                if (sel.kind === 'vol') {
+                    if (vid) vid.volume = sel.vol;
+                    notify('🔊 Громкость потока: ' + Math.round(sel.vol * 100) + '%');
+                } else {
+                    Lampa.Storage.set('suite_audio_mode', sel.val);
+                    if (vid) attachNightAudio(vid);
+                    updateLiveAudioDsp();
+                    if (sel.val !== 'off' && !audioDspNodes) {
+                        notify('⚠️ Поток защищён CORS — для выравнивания включите «Чёткий голос / Автогромкость» в меню самого ТВ Hisense');
+                    } else {
+                        notify('🎚️ Звук: ' + sel.title.replace('✅ ', ''));
+                    }
+                }
                 Lampa.Controller.toggle('player');
             },
             onBack: function () {
@@ -4572,7 +4597,7 @@
         picBtn.on('hover:enter', openPlayerPictureMenu);
 
         var audBtn = $(
-            '<div class="player-panel__button button selector lampa-suite-pbtn" title="Умный звук (Voice Boost)">' +
+            '<div class="player-panel__button button selector lampa-suite-pbtn" title="Звук и громкость">' +
                 '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
                     '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>' +
                     '<line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>' +
@@ -4585,6 +4610,16 @@
 
         leftBar.append(picBtn);
         leftBar.append(audBtn);
+
+        // Регистрируем кнопки в контроллере пульта Lampa, чтобы они 100% нажимались!
+        try {
+            if (Lampa.Controller && Lampa.Controller.collectionAppend) {
+                Lampa.Controller.collectionAppend(picBtn);
+                Lampa.Controller.collectionAppend(audBtn);
+            }
+        } catch (e) {}
+
+        applyInlineVideoPicture();
     }
 
     function initPlayerProFeatures() {
@@ -5113,30 +5148,33 @@
         });
     }
 
-    // --- СПИСОК «ПРОДОЛЖИТЬ ПРОСМОТР» (ДЛЯ ГЛАВНОЙ И КАЖДОГО РАЗДЕЛА) ---
+    // --- ИСТОРИЯ ПРОСМОТРА ПО КАТЕГОРИЯМ (ФИЛЬМЫ, СЕРИАЛЫ, АНИМЕ, ДОРАМЫ) ---
     function getContinueWatchingList(sectionId) {
-        var fav = Lampa.Storage.get('favorite', {});
-        var cards = (fav && Array.isArray(fav.card)) ? fav.card : [];
-        if (!cards.length) return [];
+        var histCards = [];
+        try {
+            if (Lampa.Favorite && Lampa.Favorite.get) {
+                var fromApi = Lampa.Favorite.get({ type: 'history' });
+                if (Array.isArray(fromApi) && fromApi.length) histCards = fromApi;
+            }
+        } catch (e) {}
 
-        var mapById = {};
-        cards.forEach(function (c) {
-            if (c && c.id) mapById[c.id] = c;
-        });
-
-        var orderedIds = [];
-        if (fav && Array.isArray(fav.history) && fav.history.length) {
-            orderedIds = orderedIds.concat(fav.history);
-        }
-        if (fav && Array.isArray(fav.wath) && fav.wath.length) {
-            fav.wath.forEach(function (id) {
-                if (orderedIds.indexOf(id) === -1) orderedIds.push(id);
+        if (!histCards.length) {
+            var fav = Lampa.Storage.get('favorite', {});
+            var cards = (fav && Array.isArray(fav.card)) ? fav.card : [];
+            var mapById = {};
+            cards.forEach(function (c) {
+                if (c && c.id) mapById[c.id] = c;
+            });
+            var histIds = (fav && Array.isArray(fav.history)) ? fav.history : [];
+            histIds.forEach(function (id) {
+                if (mapById[id]) histCards.push(mapById[id]);
             });
         }
 
+        if (!histCards.length) return [];
+
         var list = [];
-        orderedIds.forEach(function (id) {
-            var card = mapById[id];
+        histCards.forEach(function (card) {
             if (!card) return;
             if (!sectionId || sectionId === 'all') {
                 list.push(card);
@@ -5152,85 +5190,9 @@
         return list.slice(0, 14);
     }
 
-    // --- #9 ПАНЕЛЬ БЫСТРЫХ ПЛИТОК + «ПРОДОЛЖИТЬ ПРОСМОТР» НА ГЛАВНОЙ ---
-    function injectHomeTiles(render) {
-        if (!render || !render.length) return;
-        var scrollBody = render.find('.scroll__body').first();
-        if (!scrollBody.length) return;
-
-        // 1. «Продолжить просмотр» на Главной (если есть история)
-        if (!render.find('.lampa-suite-cw-section').length) {
-            var cwList = getContinueWatchingList('all');
-            if (cwList.length) {
-                var cwWrap = $('<div class="lampa-suite-cw-section"><div class="lampa-suite-cw-head">▶ Продолжить просмотр</div><div class="lampa-suite-cw-row"></div></div>');
-                var rowEl = cwWrap.find('.lampa-suite-cw-row');
-                cwList.forEach(function (card) {
-                    var img = card.poster_path ? Lampa.TMDB.image('t/p/w300' + card.poster_path) : '';
-                    var nm = card.title || card.name || 'Без названия';
-                    var cEl = $(
-                        '<div class="lampa-suite-cw-card selector">' +
-                            '<div class="lampa-suite-cw-poster">' +
-                                (img ? '<img src="' + img + '" alt="" />' : '') +
-                                '<div class="lampa-suite-cw-bar"><i></i></div>' +
-                            '</div>' +
-                            '<div class="lampa-suite-cw-name"></div>' +
-                        '</div>'
-                    );
-                    cEl.find('.lampa-suite-cw-name').text(nm);
-                    cEl.on('hover:enter', function () {
-                        openCardDirectly(card);
-                    });
-                    rowEl.append(cEl);
-                });
-                scrollBody.prepend(cwWrap);
-            }
-        }
-
-        // 2. Панель быстрых плиток на самом верху Главной
-        if (!getSetting('suite_home_tiles') || render.find('.lampa-suite-tiles-wrap').length) return;
-
-        var tiles = [
-            { ico: '🤖', title: 'ИИ-Советник', sub: 'Спроси Gemini AI', fn: openAiAdvisor },
-            { ico: '🧠', title: 'Кино-психолог', sub: '4 вопроса → 3 хита', fn: openCinemaPsychologist },
-            { ico: '🌟', title: 'Фильм дня', sub: 'Топ на сегодня', fn: openMovieOfTheDay },
-            { ico: '🎌', title: 'Аниме сезона', sub: 'Свежие онгоинги', fn: function () { openSuiteSection('anime'); } },
-            { ico: '🎭', title: 'Мультивселенные', sub: 'Гиды хронологии', fn: openMultiverseGuides },
-            { ico: '🌍', title: 'Кино-Карта', sub: 'Шедевры мира', fn: openWorldCinemaMap }
-        ];
-
-        var wrap = $('<div class="lampa-suite-tiles-wrap"></div>');
-        tiles.forEach(function (t) {
-            var el = $(
-                '<div class="lampa-suite-tile selector">' +
-                    '<div class="lampa-suite-tile__ico">' + t.ico + '</div>' +
-                    '<div class="lampa-suite-tile__title">' + t.title + '</div>' +
-                    '<div class="lampa-suite-tile__sub">' + t.sub + '</div>' +
-                '</div>'
-            );
-            el.on('hover:enter', t.fn);
-            wrap.append(el);
-        });
-
-        scrollBody.prepend(wrap);
-    }
-
     function initHomeQuickTiles() {
-        Lampa.Listener.follow('activity', function (e) {
-            if (e.type === 'start' || e.type === 'complite' || e.type === 'complete') {
-                if (e.component === 'main' && e.object && e.object.activity) {
-                    setTimeout(function () {
-                        injectHomeTiles(e.object.activity.render());
-                    }, 350);
-                }
-            }
-        });
-        // Если Главная уже открыта при загрузке плагина
-        setTimeout(function () {
-            var active = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
-            if (active && active.component === 'main' && active.activity && active.activity.render) {
-                injectHomeTiles(active.activity.render());
-            }
-        }, 1200);
+        // Убрали некликабельную вставку на Главной — все быстрые кнопки уже нативно работают в верхней шапке и левом меню
+        $('.lampa-suite-tiles-wrap, .lampa-suite-cw-section').remove();
     }
 
     // =========================================================================
