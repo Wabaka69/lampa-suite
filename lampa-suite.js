@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.1.0';
+    var PLUGIN_VERSION = '2.2.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -664,10 +664,14 @@
 
         // Общая база для всех полных оболочек: новая типографика, скрытие дефолтного лого и плавные переходы
         s.push('body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important; -webkit-font-smoothing: antialiased; }');
-        s.push('.head__logo-icon svg { display: none !important; }');
-        s.push('.lampa-suite-brand-pill { display: inline-flex; align-items: center; gap: 0.45em; font-weight: 800; letter-spacing: 0.08em; font-size: 1.05em; padding: 0.28em 0.75em; border-radius: 999px; white-space: nowrap; }');
+        s.push('.head__logo-icon { width: auto !important; height: auto !important; display: flex !important; align-items: center !important; }');
+        s.push('.head__logo-icon > *:not(.lampa-suite-brand-pill), .head__logo-cap { display: none !important; }');
+        s.push('.lampa-suite-brand-pill { display: inline-flex; align-items: center; gap: 0.45em; font-weight: 800; letter-spacing: 0.08em; font-size: 1.02em; padding: 0.28em 0.8em; border-radius: 999px; white-space: nowrap; line-height: 1.2; }');
         s.push('.items-line__title { font-weight: 700 !important; letter-spacing: -0.015em !important; }');
         s.push('.card__title { font-weight: 600 !important; letter-spacing: -0.01em !important; margin-top: 0.55em !important; }');
+        s.push('.menu { box-sizing: border-box !important; }');
+        s.push('.menu__item { box-sizing: border-box !important; }');
+        s.push('.menu__text { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }');
 
         if (skin === 'appletv') {
             // --- APPLE TV+ / VISIONOS GLASS ---
@@ -680,10 +684,10 @@
             s.push('.head__action.focus, .head__action.hover { background: #ffffff !important; color: #000000 !important; transform: scale(1.08) !important; box-shadow: 0 6px 20px rgba(255, 255, 255, 0.28) !important; }');
             s.push('.lampa-suite-brand-pill { background: rgba(255, 255, 255, 0.12); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.22); }');
 
-            // Плавающий стеклянный док-сайдбар
-            s.push('.menu { margin: 5.2em 0 1.2em 1.2em !important; border-radius: 26px !important; background: rgba(22, 26, 38, 0.62) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.13) !important; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48) !important; padding: 0.8em 0.55em !important; }');
-            s.push('.menu__item { border-radius: 16px !important; margin-bottom: 0.25em !important; padding: 0.7em 0.9em !important; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important; }');
-            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: #ffffff !important; color: #0a0a0c !important; box-shadow: 0 8px 24px rgba(255, 255, 255, 0.22) !important; transform: scale(1.03) !important; }');
+            // Плавающий стеклянный док-сайдбар (без обрезания краёв)
+            s.push('.menu { margin: 0 !important; border-radius: 0 24px 24px 0 !important; background: rgba(22, 26, 38, 0.76) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border-right: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: 12px 0 40px rgba(0, 0, 0, 0.42) !important; padding: 0.7em 0.55em !important; }');
+            s.push('.menu__item { border-radius: 14px !important; margin: 0.2em 0 !important; padding: 0.65em 0.8em !important; transition: background 0.18s ease, color 0.18s ease !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: #ffffff !important; color: #0a0a0c !important; box-shadow: 0 6px 20px rgba(255, 255, 255, 0.22) !important; transform: none !important; }');
             s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg { color: #0a0a0c !important; }');
 
             // Карточки фильмов в стиле Apple TV+
@@ -759,10 +763,10 @@
             s.push('.head__action { border-radius: 999px !important; background: rgba(255, 255, 255, 0.06) !important; transition: all 0.2s ease !important; }');
             s.push('.head__action.focus, .head__action.hover { background: #ff4d8d !important; color: #ffffff !important; box-shadow: 0 6px 20px rgba(255, 77, 141, 0.5) !important; transform: scale(1.08) !important; }');
 
-            // Стильный плавающий сайдбар TOKYO+
-            s.push('.menu { margin: 4.8em 0 1em 0.9em !important; border-radius: 22px !important; background: rgba(18, 20, 29, 0.84) !important; backdrop-filter: blur(22px) !important; -webkit-backdrop-filter: blur(22px) !important; border: 1px solid rgba(255, 77, 141, 0.18) !important; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55) !important; padding: 0.75em 0.55em !important; }');
-            s.push('.menu__item { border-radius: 14px !important; margin-bottom: 0.28em !important; padding: 0.68em 0.9em !important; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important; }');
-            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 8px 24px rgba(255, 77, 141, 0.42) !important; transform: translateX(3px) !important; }');
+            // Стильный сайдбар TOKYO+ (без обрезания краёв)
+            s.push('.menu { margin: 0 !important; border-radius: 0 22px 22px 0 !important; background: rgba(16, 18, 26, 0.9) !important; backdrop-filter: blur(22px) !important; -webkit-backdrop-filter: blur(22px) !important; border-right: 1px solid rgba(255, 77, 141, 0.24) !important; box-shadow: 12px 0 38px rgba(0, 0, 0, 0.52) !important; padding: 0.7em 0.5em !important; }');
+            s.push('.menu__item { border-radius: 13px !important; margin: 0.22em 0 !important; padding: 0.65em 0.78em !important; transition: background 0.18s ease, box-shadow 0.18s ease !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 6px 20px rgba(255, 77, 141, 0.42) !important; transform: none !important; }');
 
             // Заголовки рядов и карточки TOKYO+
             s.push('.items-line__title { font-weight: 800 !important; font-size: 1.38em !important; color: #f8fafc !important; border-left: 4px solid #ff4d8d !important; padding-left: 0.55em !important; }');
@@ -948,9 +952,10 @@
             css.push('.head__time { display: none !important; }');
         }
 
-        // Полная очистка нативного меню (оставляет только «Главная» + кнопки Lampa Suite)
+        // Полная очистка нативного меню (оставляет только «Главная» + наши 6 кнопок, убирает пустые разделители)
         if (getSetting('suite_clean_menu')) {
             css.push('.menu .menu__list:first-child .menu__item:not([data-action="main"]):not(.lampa-suite-menu-item) { display: none !important; }');
+            css.push('.menu .menu__split, .menu .menu__list:nth-child(n+2) { display: none !important; }');
         }
 
         // Редактор левого меню (скрытие стандартных пунктов)
@@ -1279,7 +1284,9 @@
 
         var items = [
             { title: '🎭 Подбор по настроению (Mood Picker)', subtitle: 'Живые сценарии на вечер', special: 'mood' },
-            { title: '🛠️ Конструктор своей подборки', subtitle: 'Страна + Жанр + Рейтинг + Сортировка', special: 'builder' }
+            { title: '🛠️ Конструктор своей подборки', subtitle: 'Страна + Жанр + Рейтинг + Сортировка', special: 'builder' },
+            { title: '📂 Мои папки', subtitle: 'С друзьями, На выходные, Пересмотреть, Жду', special: 'folders' },
+            { title: '📅 Календарь выхода серий', subtitle: 'Ближайшие эпизоды из Избранного', special: 'calendar' }
         ];
 
         groups.forEach(function (g) {
@@ -1300,6 +1307,14 @@
                 }
                 if (selected.special === 'builder') {
                     openCustomBuilder();
+                    return;
+                }
+                if (selected.special === 'folders') {
+                    openMyFoldersMenu();
+                    return;
+                }
+                if (selected.special === 'calendar') {
+                    openSeriesCalendar(false);
                     return;
                 }
                 var subItems = groupMap[selected.groupName].map(function (col) {
@@ -2396,34 +2411,457 @@
     }
 
     // =========================================================================
-    // МЕНЮ И ШАПКА LAMPA
+    // МНОГОЛЕНТОЧНЫЕ РАЗДЕЛЫ (ФИЛЬМЫ, СЕРИАЛЫ, АНИМЕ, ДОРАМЫ) + ФИЛЬТР СПРАВА
     // =========================================================================
-    function openCollectionGroupDirect(groupTitle) {
-        var allCols = getCollections();
-        var filtered = allCols.filter(function (c) { return c.group === groupTitle; });
-        var subItems = filtered.map(function (col) {
-            return {
-                title: col.title,
-                subtitle: col.subtitle,
-                collection: col
-            };
-        });
+    function getDaysAgoIso(days) {
+        var d = new Date(Date.now() - days * 86400000);
+        var m = d.getMonth() + 1;
+        var day = d.getDate();
+        return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+    }
 
-        function showDirect() {
+    function getSectionConfig(sectionId) {
+        var today = getTodayIso();
+        var seasonStart = getDaysAgoIso(120);
+        var ongoingStart = getDaysAgoIso(180);
+
+        if (sectionId === 'anime') {
+            return {
+                id: 'anime',
+                title: 'Аниме',
+                media: 'tv',
+                rows: [
+                    {
+                        title: 'Популярное этого сезона',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Онгоинги (выходят сейчас)',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&sort_by=first_air_date.desc&vote_count.gte=5'
+                    },
+                    {
+                        title: 'Популярное аниме',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&vote_count.gte=120&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Топ по рейтингу (8.0+)',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&vote_average.gte=8.0&vote_count.gte=200&sort_by=vote_average.desc'
+                    },
+                    {
+                        title: 'Исекай и Фэнтези',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16,10765&with_origin_country=JP&vote_average.gte=7.0&vote_count.gte=50&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Этти и Гарем',
+                        media: 'tv',
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&with_keywords=210024|224636|195669|231340|207826&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Полнометражное аниме',
+                        media: 'movie',
+                        url: 'discover/movie?with_genres=16&with_origin_country=JP&primary_release_date.lte=' + today + '&vote_count.gte=80&sort_by=popularity.desc'
+                    }
+                ]
+            };
+        }
+
+        if (sectionId === 'dorama') {
+            return {
+                id: 'dorama',
+                title: 'Дорамы',
+                media: 'tv',
+                rows: [
+                    {
+                        title: 'Популярное этого сезона',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Онгоинги (выходят сейчас)',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR&without_genres=16&first_air_date.gte=' + ongoingStart + '&first_air_date.lte=' + today + '&sort_by=first_air_date.desc&vote_count.gte=3'
+                    },
+                    {
+                        title: 'Популярные K-Drama (Корея)',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR&without_genres=16&vote_average.gte=7.2&vote_count.gte=60&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Топ дорам по рейтингу',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&vote_average.gte=8.0&vote_count.gte=60&sort_by=vote_average.desc'
+                    },
+                    {
+                        title: 'Триллеры и детективы',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR|JP&without_genres=16&with_genres=80,9648&vote_average.gte=7.2&vote_count.gte=25&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Романтика и Фэнтези',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR|CN&without_genres=16&with_genres=18,10765&vote_average.gte=7.3&vote_count.gte=35&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Китай (C-Drama) и Япония (J-Drama)',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=CN|JP&without_genres=16&vote_count.gte=20&sort_by=popularity.desc'
+                    }
+                ]
+            };
+        }
+
+        if (sectionId === 'tv') {
+            return {
+                id: 'tv',
+                title: 'Сериалы',
+                media: 'tv',
+                rows: [
+                    {
+                        title: 'Популярное этого сезона',
+                        media: 'tv',
+                        url: 'discover/tv?without_genres=16&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Онгоинги (выходят сейчас)',
+                        media: 'tv',
+                        url: 'discover/tv?without_genres=16&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&vote_count.gte=30&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Популярные сериалы',
+                        media: 'tv',
+                        url: 'discover/tv?without_genres=16&vote_count.gte=250&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Топ по рейтингу (8.0+)',
+                        media: 'tv',
+                        url: 'discover/tv?without_genres=16&vote_average.gte=8.0&vote_count.gte=400&sort_by=vote_average.desc'
+                    },
+                    {
+                        title: 'Фантастика, Фэнтези и Детективы',
+                        media: 'tv',
+                        url: 'discover/tv?without_genres=16&with_genres=10765|9648&vote_average.gte=7.3&vote_count.gte=200&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Хиты HBO и Apple TV+',
+                        media: 'tv',
+                        url: 'discover/tv?with_networks=49|2552&vote_average.gte=7.2&vote_count.gte=120&sort_by=popularity.desc'
+                    }
+                ]
+            };
+        }
+
+        // movies (default)
+        return {
+            id: 'movies',
+            title: 'Фильмы',
+            media: 'movie',
+            rows: [
+                {
+                    title: 'Популярное этого сезона',
+                    media: 'movie',
+                    url: 'discover/movie?primary_release_date.gte=' + seasonStart + '&primary_release_date.lte=' + today + '&sort_by=popularity.desc'
+                },
+                {
+                    title: 'Популярные фильмы',
+                    media: 'movie',
+                    url: 'discover/movie?vote_count.gte=300&sort_by=popularity.desc'
+                },
+                {
+                    title: 'Топ по рейтингу',
+                    media: 'movie',
+                    url: 'discover/movie?vote_average.gte=7.8&vote_count.gte=1200&sort_by=vote_average.desc'
+                },
+                {
+                    title: 'Лучшие фильмы-катастрофы',
+                    media: 'movie',
+                    url: 'discover/movie?with_keywords=10596|10685|10349&vote_average.gte=6.4&vote_count.gte=250&sort_by=vote_average.desc'
+                },
+                {
+                    title: 'На один вечер (до 95 минут)',
+                    media: 'movie',
+                    url: 'discover/movie?with_runtime.lte=95&with_runtime.gte=65&vote_average.gte=7.0&vote_count.gte=300&sort_by=popularity.desc'
+                },
+                {
+                    title: 'Скрытые жемчужины',
+                    media: 'movie',
+                    url: 'discover/movie?vote_average.gte=7.6&vote_count.gte=150&vote_count.lte=1500&sort_by=vote_average.desc'
+                }
+            ]
+        };
+    }
+
+    function openSectionFilter(sectionId) {
+        var media = sectionId === 'movies' ? 'movie' : 'tv';
+        var yearNow = getCurrentYear();
+        var st = { genreParam: '', genreLabel: 'Все', country: '', yearFrom: '', yearTo: '', sort: 'popular' };
+
+        if (sectionId === 'anime') st.country = 'JP';
+        if (sectionId === 'dorama') st.country = 'KR';
+
+        function applyFilter() {
+            var params = [];
+            if (sectionId === 'anime') {
+                params.push('with_genres=16' + (st.genreParam && st.genreParam.indexOf('kw:') !== 0 ? ',' + st.genreParam : ''));
+                if (st.genreParam && st.genreParam.indexOf('kw:') === 0) {
+                    params.push('with_keywords=' + st.genreParam.slice(3));
+                }
+            } else {
+                if (sectionId === 'dorama' || sectionId === 'tv') {
+                    params.push('without_genres=16');
+                }
+                if (st.genreParam) {
+                    if (st.genreParam.indexOf('kw:') === 0) params.push('with_keywords=' + st.genreParam.slice(3));
+                    else params.push('with_genres=' + st.genreParam);
+                }
+            }
+
+            if (st.country) params.push('with_origin_country=' + st.country);
+
+            var df = media === 'tv' ? 'first_air_date' : 'primary_release_date';
+            if (st.yearFrom) params.push(df + '.gte=' + st.yearFrom + '-01-01');
+            if (st.yearTo) params.push(df + '.lte=' + st.yearTo + '-12-31');
+
+            params.push('vote_count.gte=10');
+
+            var baseUrl = 'discover/' + media + '?' + params.join('&');
+            openCollectionWithSort({
+                title: '🎛️ Фильтр: ' + st.genreLabel,
+                media: media,
+                url: baseUrl
+            }, st.sort);
+        }
+
+        function stepSort() {
             Lampa.Select.show({
-                title: groupTitle,
-                items: subItems,
-                onSelect: function (selectedCol) {
-                    askSortAndOpenCollection(selectedCol.collection, showDirect);
+                title: 'Фильтр — Сортировка',
+                items: [
+                    { title: '🆕 От новых к старым', val: 'newest' },
+                    { title: '🔥 По популярности', val: 'popular' },
+                    { title: '⭐ По рейтингу', val: 'rating' },
+                    { title: '🕰️ От старых к новым', val: 'oldest' }
+                ],
+                onSelect: function (s) {
+                    st.sort = s.val;
+                    applyFilter();
+                },
+                onBack: stepYear
+            });
+        }
+
+        function stepYear() {
+            Lampa.Select.show({
+                title: 'Фильтр — Год выхода',
+                items: [
+                    { title: 'Любой год', from: '', to: '' },
+                    { title: String(yearNow) + ' (Новинки)', from: String(yearNow), to: String(yearNow) },
+                    { title: String(yearNow - 1), from: String(yearNow - 1), to: String(yearNow - 1) },
+                    { title: String(yearNow - 2), from: String(yearNow - 2), to: String(yearNow - 2) },
+                    { title: '2020–2023', from: '2020', to: '2023' },
+                    { title: '2010–2019', from: '2010', to: '2019' },
+                    { title: 'Классика (до 2010)', from: '1960', to: '2009' }
+                ],
+                onSelect: function (s) {
+                    st.yearFrom = s.from;
+                    st.yearTo = s.to;
+                    stepSort();
+                },
+                onBack: sectionId === 'anime' ? stepGenre : stepCountry
+            });
+        }
+
+        function stepCountry() {
+            var countries = sectionId === 'dorama'
+                ? [
+                    { title: '🇰🇷 Южная Корея (K-Drama)', val: 'KR' },
+                    { title: '🇨🇳 Китай (C-Drama)', val: 'CN' },
+                    { title: '🇯🇵 Япония (J-Drama)', val: 'JP' },
+                    { title: '🌏 Вся Азия (Корея + Китай + Япония)', val: 'KR|CN|JP' }
+                ]
+                : [
+                    { title: 'Любая страна', val: '' },
+                    { title: '🇺🇸 США', val: 'US' },
+                    { title: '🇰🇷 Южная Корея', val: 'KR' },
+                    { title: '🇯🇵 Япония', val: 'JP' },
+                    { title: '🇬🇧 Великобритания', val: 'GB' },
+                    { title: '🇫🇷 Франция', val: 'FR' },
+                    { title: '🇪🇸 Испания', val: 'ES' },
+                    { title: '❄️ Скандинавия', val: 'SE|NO|DK|FI' }
+                ];
+
+            Lampa.Select.show({
+                title: 'Фильтр — Страна',
+                items: countries,
+                onSelect: function (s) {
+                    st.country = s.val;
+                    stepYear();
+                },
+                onBack: stepGenre
+            });
+        }
+
+        function stepGenre() {
+            var genres;
+            if (sectionId === 'anime') {
+                genres = [
+                    { title: '✨ Все жанры аниме', val: '' },
+                    { title: '⚔️ Экшен / Сёнэн', val: '10759' },
+                    { title: '🧙 Исекай / Фэнтези', val: '10765' },
+                    { title: '🔥 Этти (Ecchi)', val: 'kw:210024|195669|231340' },
+                    { title: '💘 Гарем (Harem)', val: 'kw:224636|207826|210024' },
+                    { title: '💖 Романтика / Драма', val: '18' },
+                    { title: '🤖 Киберпанк / Sci-Fi', val: 'kw:12190|4565|9882' },
+                    { title: '🩸 Мрачный сэйнэн / Триллер', val: '9648' },
+                    { title: '😂 Комедия / Повседневность', val: '35' }
+                ];
+            } else if (sectionId === 'dorama') {
+                genres = [
+                    { title: '✨ Все жанры дорам', val: '' },
+                    { title: '💖 Романтика / Драма', val: '18' },
+                    { title: '🔪 Триллер / Детектив', val: '80,9648' },
+                    { title: '🐉 Фэнтези / Исторические', val: '10765' },
+                    { title: '😂 Комедия', val: '35' },
+                    { title: '⚔️ Боевик / Приключения', val: '10759' }
+                ];
+            } else if (sectionId === 'tv') {
+                genres = [
+                    { title: '✨ Все жанры сериалов', val: '' },
+                    { title: '🚀 Фантастика и Фэнтези', val: '10765' },
+                    { title: '🔪 Криминал и Детектив', val: '80,9648' },
+                    { title: '⚔️ Боевик и Приключения', val: '10759' },
+                    { title: '🎭 Драма', val: '18' },
+                    { title: '😂 Комедия', val: '35' }
+                ];
+            } else {
+                genres = [
+                    { title: '✨ Все жанры фильмов', val: '' },
+                    { title: '🌋 Катастрофы и выживание', val: 'kw:10596|10685|10349' },
+                    { title: '⚔️ Боевик', val: '28' },
+                    { title: '🚀 Фантастика', val: '878' },
+                    { title: '🔪 Триллер / Детектив', val: '53,9648' },
+                    { title: '😂 Комедия', val: '35' },
+                    { title: '😱 Ужасы', val: '27' },
+                    { title: '🎭 Драма', val: '18' },
+                    { title: '🧭 Приключения', val: '12' }
+                ];
+            }
+
+            Lampa.Select.show({
+                title: '🎛️ Фильтр раздела — Жанр',
+                items: genres,
+                onSelect: function (s) {
+                    st.genreParam = s.val;
+                    st.genreLabel = s.title;
+                    if (sectionId === 'anime') stepYear();
+                    else stepCountry();
                 },
                 onBack: function () {
-                    Lampa.Controller.toggle('menu');
+                    Lampa.Controller.toggle('content');
                 }
             });
         }
-        showDirect();
+
+        stepGenre();
     }
 
+    function openSuiteSection(sectionId) {
+        var cfg = getSectionConfig(sectionId);
+        Lampa.Activity.push({
+            url: sectionId,
+            title: cfg.title,
+            component: 'lampa_suite_section',
+            page: 1
+        });
+    }
+
+    function registerSectionComponent() {
+        if (!Lampa.Component || !Lampa.Component.add || !Lampa.InteractionMain) return;
+
+        function SuiteSectionComponent(object) {
+            var comp = new Lampa.InteractionMain(object);
+            var cfg = getSectionConfig(object.url || 'movies');
+
+            comp.create = function () {
+                this.activity.loader(true);
+                var self = this;
+                var total = cfg.rows.length;
+                var loaded = new Array(total);
+                var finished = 0;
+
+                cfg.rows.forEach(function (row, idx) {
+                    fetchTmdb(
+                        row.url,
+                        1,
+                        function (json) {
+                            var res = (json && json.results) ? json.results : [];
+                            if (res.length) {
+                                loaded[idx] = {
+                                    results: res,
+                                    title: row.title,
+                                    url: row.url,
+                                    total_pages: (json && json.total_pages) ? json.total_pages : 1,
+                                    onMore: function () {
+                                        Lampa.Select.show({
+                                            title: row.title + ' — Действия',
+                                            items: [
+                                                { title: '🎛️ Фильтр раздела (Жанр / Год / Страна / Сортировка)', act: 'filter' },
+                                                { title: '📋 Открыть всю ленту полностью', act: 'all' },
+                                                { title: '🆕 Вся лента: От новых к старым', act: 'newest' }
+                                            ],
+                                            onSelect: function (sel) {
+                                                if (sel.act === 'filter') {
+                                                    openSectionFilter(cfg.id);
+                                                } else if (sel.act === 'all') {
+                                                    openCollectionWithSort(row, 'default');
+                                                } else if (sel.act === 'newest') {
+                                                    openCollectionWithSort(row, 'newest');
+                                                }
+                                            },
+                                            onBack: function () {
+                                                Lampa.Controller.toggle('content');
+                                            }
+                                        });
+                                    }
+                                };
+                            }
+                            checkDone();
+                        },
+                        function () {
+                            checkDone();
+                        }
+                    );
+                });
+
+                function checkDone() {
+                    finished++;
+                    if (finished < total) return;
+
+                    var readyRows = loaded.filter(function (item) { return !!item; });
+                    self.activity.loader(false);
+
+                    if (!readyRows.length) {
+                        self.empty();
+                        return;
+                    }
+                    self.build(readyRows);
+                }
+
+                return this.render();
+            };
+
+            return comp;
+        }
+
+        Lampa.Component.add('lampa_suite_section', SuiteSectionComponent);
+    }
+
+    // =========================================================================
+    // МЕНЮ И ШАПКА LAMPA (7 ЧИСТЫХ ПУНКТОВ ПО ПОРЯДКУ)
+    // =========================================================================
     function addMenuBtn(menuList, action, label, svgInner, handler) {
         var item = $(
             '<li class="menu__item selector lampa-suite-menu-item" data-action="' + action + '">' +
@@ -2447,63 +2885,59 @@
 
         if (menuList.length) {
             if (getSetting('suite_mod_collections')) {
+                // 2 - Фильмы
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_movies',
+                    'Фильмы',
+                    '<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line>',
+                    function () { openSuiteSection('movies'); }
+                );
+                // 3 - Сериалы
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_tv',
+                    'Сериалы',
+                    '<rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline>',
+                    function () { openSuiteSection('tv'); }
+                );
+                // 4 - Аниме
                 addMenuBtn(
                     menuList,
                     'lampa_suite_anime',
                     'Аниме',
                     '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M9 15c1.5 1.2 4.5 1.2 6 0"></path>',
-                    function () { openCollectionGroupDirect('🎌 Аниме'); }
+                    function () { openSuiteSection('anime'); }
                 );
+                // 5 - Дорамы
                 addMenuBtn(
                     menuList,
                     'lampa_suite_dorama',
                     'Дорамы',
                     '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
-                    function () { openCollectionGroupDirect('🫰 Дорамы'); }
+                    function () { openSuiteSection('dorama'); }
                 );
+            }
+
+            // 6 - Рулетка
+            if (getSetting('suite_mod_games')) {
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_games',
+                    'Рулетка',
+                    '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><circle cx="8" cy="8" r="1.5" fill="currentColor"></circle><circle cx="16" cy="8" r="1.5" fill="currentColor"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle><circle cx="8" cy="16" r="1.5" fill="currentColor"></circle><circle cx="16" cy="16" r="1.5" fill="currentColor"></circle>',
+                    openGamesHub
+                );
+            }
+
+            // 7 - Подборки (Конструкторы, Катастрофы, Страны, Папки, Календарь)
+            if (getSetting('suite_mod_collections')) {
                 addMenuBtn(
                     menuList,
                     'lampa_suite_collections',
                     'Подборки',
                     '<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>',
                     openCollectionsMenu
-                );
-            }
-
-            if (getSetting('suite_mod_games')) {
-                addMenuBtn(
-                    menuList,
-                    'lampa_suite_games',
-                    'Кино-рулетка',
-                    '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><circle cx="8" cy="8" r="1.5" fill="currentColor"></circle><circle cx="16" cy="8" r="1.5" fill="currentColor"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle><circle cx="8" cy="16" r="1.5" fill="currentColor"></circle><circle cx="16" cy="16" r="1.5" fill="currentColor"></circle>',
-                    openGamesHub
-                );
-            }
-
-            if (getSetting('suite_mod_personal')) {
-                addMenuBtn(
-                    menuList,
-                    'lampa_suite_folders',
-                    'Мои папки',
-                    '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>',
-                    openMyFoldersMenu
-                );
-                addMenuBtn(
-                    menuList,
-                    'lampa_suite_calendar',
-                    'Календарь',
-                    '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
-                    function () { openSeriesCalendar(false); }
-                );
-            }
-
-            if (getSetting('suite_mod_tools')) {
-                addMenuBtn(
-                    menuList,
-                    'lampa_suite_hub',
-                    'Quick Hub',
-                    '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
-                    openQuickHub
                 );
             }
         }
@@ -2879,6 +3313,7 @@
         window[PLUGIN_ID + '_loaded'] = true;
 
         initStorageDefaults();
+        registerSectionComponent();
         addSettings();
         applyStyles();
         initCardEnhancer();
