@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.3.0';
+    var PLUGIN_VERSION = '3.3.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -4012,8 +4012,31 @@
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_gemini_key', type: 'input', values: '', default: DEFAULTS.suite_gemini_key },
-            field: { name: '🤖 Gemini AI API Key', description: 'Ваш личный ключ с aistudio.google.com/apikey (хранится только локально на ТВ)' }
+            param: { name: 'suite_gemini_key_btn', type: 'button' },
+            field: { name: '🤖 Ввести / Проверить Gemini API Key', description: 'Сохраняет ключ без искажений и сразу проверяет связь с Gemini' },
+            onChange: function () {
+                var cur = String(getSetting('suite_gemini_key') || '');
+                if (!Lampa.Input || !Lampa.Input.edit) return;
+                Lampa.Input.edit({
+                    title: 'Вставьте Gemini API Key (AQ... или AIza...)',
+                    value: cur,
+                    free: true,
+                    nosave: true
+                }, function (val) {
+                    var clean = String(val || '').replace(/[\s\u0022\u0027\u200B-\u200D\uFEFF]/g, '');
+                    Lampa.Storage.set('suite_gemini_key', clean);
+                    if (!clean) {
+                        notify('Ключ Gemini AI очищен');
+                        return;
+                    }
+                    notify('🤖 Проверяем ключ (' + clean.slice(0, 6) + '...' + clean.slice(-4) + ', длина ' + clean.length + ')...');
+                    callGeminiAi('Ответь одним словом: ОК', function () {
+                        notify('✅ Gemini AI подключён и работает!');
+                    }, function (err) {
+                        notify('❌ Ошибка проверки (' + err + ')');
+                    });
+                });
+            }
         });
 
         Lampa.SettingsApi.addParam({
@@ -5097,50 +5120,59 @@
     function callGeminiAi(promptText, onSuccess, onError) {
         var apiKey = String(getSetting('suite_gemini_key') || '').replace(/[\s\u0022\u0027\u200B-\u200D\uFEFF]/g, '');
         if (!apiKey) {
-            notify('🤖 Укажите ваш Gemini API Key в Настройки → Lampa Suite v3.2');
+            notify('🤖 Укажите ваш Gemini API Key в Настройки → Lampa Suite v3.3.1');
             if (onError) onError('no_key');
             return;
         }
 
-        var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-        var xhr = new XMLHttpRequest();
-        xhr.open('POST', url, true);
-        xhr.setRequestHeader('Content-Type', 'application/json');
-        xhr.setRequestHeader('x-goog-api-key', apiKey);
-        xhr.timeout = 20000;
-
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== 4) return;
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    var json = JSON.parse(xhr.responseText);
-                    var text = '';
-                    if (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) {
-                        text = json.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('');
-                    }
-                    if (text) onSuccess(text);
-                    else if (onError) onError('empty');
-                } catch (e) {
-                    if (onError) onError('parse');
-                }
-            } else {
-                var errDetail = 'HTTP ' + xhr.status;
-                try {
-                    var errJson = JSON.parse(xhr.responseText);
-                    if (errJson && errJson.error && errJson.error.message) {
-                        errDetail += ': ' + errJson.error.message.slice(0, 120);
-                    }
-                } catch (e2) {}
-                if (onError) onError(errDetail);
+        function sendReq(useQueryParam) {
+            var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' + (useQueryParam ? ('?key=' + encodeURIComponent(apiKey)) : '');
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', url, true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            if (!useQueryParam) {
+                xhr.setRequestHeader('x-goog-api-key', apiKey);
             }
-        };
-        xhr.onerror = function () { if (onError) onError('network'); };
-        xhr.ontimeout = function () { if (onError) onError('timeout'); };
+            xhr.timeout = 20000;
 
-        var body = JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }]
-        });
-        xhr.send(body);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4) return;
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    try {
+                        var json = JSON.parse(xhr.responseText);
+                        var text = '';
+                        if (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) {
+                            text = json.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('');
+                        }
+                        if (text) onSuccess(text);
+                        else if (onError) onError('empty');
+                    } catch (e) {
+                        if (onError) onError('parse');
+                    }
+                } else if (!useQueryParam && (xhr.status === 401 || xhr.status === 403)) {
+                    sendReq(true);
+                } else {
+                    var keyHint = apiKey.slice(0, 6) + '...' + apiKey.slice(-4) + ' (len ' + apiKey.length + ')';
+                    var errDetail = 'HTTP ' + xhr.status + ' [' + keyHint + ']';
+                    try {
+                        var errJson = JSON.parse(xhr.responseText);
+                        if (errJson && errJson.error && errJson.error.message) {
+                            errDetail += ': ' + errJson.error.message.slice(0, 100);
+                        }
+                    } catch (e2) {}
+                    if (onError) onError(errDetail);
+                }
+            };
+            xhr.onerror = function () { if (onError) onError('network'); };
+            xhr.ontimeout = function () { if (onError) onError('timeout'); };
+
+            var body = JSON.stringify({
+                contents: [{ parts: [{ text: promptText }] }]
+            });
+            xhr.send(body);
+        }
+
+        sendReq(false);
     }
 
     function parseAiJsonArray(rawText) {
