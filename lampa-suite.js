@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.2.0';
+    var PLUGIN_VERSION = '2.3.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -11,6 +11,7 @@
     var STORAGE_FOLDERS = 'lampa_suite_folders';
     var STORAGE_NOTES = 'lampa_suite_notes';
     var STORAGE_STATS = 'lampa_suite_stats';
+    var STORAGE_KW_CACHE = 'lampa_suite_kw_cache_v1';
 
     var DEFAULT_FOLDERS = ['С друзьями', 'На выходные', 'Пересмотреть', 'Жду'];
 
@@ -94,21 +95,24 @@
                 title: '🔥 Лучшие фильмы-катастрофы',
                 subtitle: 'Высокий рейтинг, масштабные бедствия',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=10596|10685|10349&vote_average.gte=6.4&vote_count.gte=250&sort_by=vote_average.desc'
+                kwTerms: ['disaster', 'natural disaster'],
+                url: 'discover/movie?vote_average.gte=6.2&vote_count.gte=200&sort_by=vote_average.desc'
             },
             {
                 group: '🔥 Катастрофы и выживание',
                 title: '🌋 Все фильмы-катастрофы',
                 subtitle: 'По популярности',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=10596|10685&vote_count.gte=80&sort_by=popularity.desc'
+                kwTerms: ['disaster', 'natural disaster'],
+                url: 'discover/movie?vote_count.gte=60&sort_by=popularity.desc'
             },
             {
                 group: '🔥 Катастрофы и выживание',
                 title: '☢️ Постапокалипсис и выживание',
                 subtitle: 'Выживание в экстремальных условиях',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=4458|10349&vote_average.gte=6.2&vote_count.gte=200&sort_by=popularity.desc'
+                kwTerms: ['post-apocalyptic', 'apocalypse'],
+                url: 'discover/movie?vote_average.gte=6.2&vote_count.gte=150&sort_by=popularity.desc'
             },
 
             // --- АНИМЕ ---
@@ -149,17 +153,27 @@
             },
             {
                 group: '🎌 Аниме',
-                title: '⚔️ Исекай и Фэнтези-аниме',
-                subtitle: 'Магия, приключения и другие миры',
+                title: '⚔️ Исекай (Другой мир)',
+                subtitle: 'Попаданцы, магия и приключения',
                 media: 'tv',
-                url: 'discover/tv?with_genres=16,10765&with_origin_country=JP&vote_average.gte=7.2&vote_count.gte=60&sort_by=popularity.desc'
+                kwTerms: ['isekai'],
+                url: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc'
+            },
+            {
+                group: '🎌 Аниме',
+                title: '🔥 Этти и Гарем',
+                subtitle: 'Отборное этти и гарем-аниме',
+                media: 'tv',
+                kwTerms: ['ecchi', 'harem'],
+                url: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc'
             },
             {
                 group: '🎌 Аниме',
                 title: '🤖 Киберпанк и Sci-Fi аниме',
                 subtitle: 'Технологии, меха и мрачное будущее',
                 media: 'tv',
-                url: 'discover/tv?with_genres=16&with_origin_country=JP&with_keywords=12190|4565|9882&vote_count.gte=30&sort_by=vote_average.desc'
+                kwTerms: ['cyberpunk', 'mecha'],
+                url: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc'
             },
             {
                 group: '🎌 Аниме',
@@ -291,42 +305,48 @@
                 title: '🚀 Космос и научная фантастика',
                 subtitle: 'Космические путешествия и будущее',
                 media: 'movie',
-                url: 'discover/movie?with_genres=878&with_keywords=9882|3801&vote_average.gte=6.5&vote_count.gte=200&sort_by=popularity.desc'
+                kwTerms: ['space', 'space travel'],
+                url: 'discover/movie?with_genres=878&vote_average.gte=6.5&vote_count.gte=200&sort_by=popularity.desc'
             },
             {
                 group: '🎬 По темам и настроению',
                 title: '🤖 Киберпанк и антиутопия',
                 subtitle: 'Мрачное будущее и технологии',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=12190|4565&vote_average.gte=6.5&vote_count.gte=200&sort_by=popularity.desc'
+                kwTerms: ['cyberpunk', 'dystopia'],
+                url: 'discover/movie?vote_average.gte=6.5&vote_count.gte=200&sort_by=popularity.desc'
             },
             {
                 group: '🎬 По темам и настроению',
                 title: '⏳ Петля времени и путешествия во времени',
                 subtitle: 'Запутанные сюжеты со временем',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=4379|10854&vote_average.gte=6.6&vote_count.gte=200&sort_by=vote_average.desc'
+                kwTerms: ['time loop', 'time travel'],
+                url: 'discover/movie?vote_average.gte=6.6&vote_count.gte=200&sort_by=vote_average.desc'
             },
             {
                 group: '🎬 По темам и настроению',
                 title: '💰 Ограбления и гениальные аферы',
                 subtitle: 'Динамичные фильмы про ограбления',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=10051|642&vote_average.gte=6.7&vote_count.gte=250&sort_by=popularity.desc'
+                kwTerms: ['heist'],
+                url: 'discover/movie?vote_average.gte=6.7&vote_count.gte=250&sort_by=popularity.desc'
             },
             {
                 group: '🎬 По темам и настроению',
                 title: '🤯 Неожиданный финал (Plot Twist)',
                 subtitle: 'Фильмы, которые взрывают мозг в конце',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=207268|10183&vote_average.gte=7.0&vote_count.gte=300&sort_by=vote_average.desc'
+                kwTerms: ['plot twist', 'twist ending'],
+                url: 'discover/movie?vote_average.gte=7.0&vote_count.gte=300&sort_by=vote_average.desc'
             },
             {
                 group: '🎬 По темам и настроению',
                 title: '📜 Основано на реальных событиях',
                 subtitle: 'Сильные истории из реальной жизни',
                 media: 'movie',
-                url: 'discover/movie?with_keywords=9672&vote_average.gte=7.2&vote_count.gte=300&sort_by=vote_average.desc'
+                kwTerms: ['based on true story'],
+                url: 'discover/movie?vote_average.gte=7.2&vote_count.gte=300&sort_by=vote_average.desc'
             },
             {
                 group: '🎬 По темам и настроению',
@@ -418,7 +438,8 @@
             title: '🔥 Вдохновиться',
             subtitle: 'Сильные драмы, спорт и биографии',
             media: 'movie',
-            url: 'discover/movie?with_genres=18&with_keywords=9672|6075&vote_average.gte=7.4&vote_count.gte=300&sort_by=vote_average.desc'
+            kwTerms: ['based on true story', 'sports'],
+            url: 'discover/movie?with_genres=18&vote_average.gte=7.3&vote_count.gte=250&sort_by=vote_average.desc'
         }
     ];
 
@@ -433,7 +454,8 @@
             title: '🌋 Случайная катастрофа / выживание',
             subtitle: 'Напряжённый фильм-катастрофа',
             media: 'movie',
-            url: 'discover/movie?with_keywords=10596|10685|10349&vote_average.gte=6.2&vote_count.gte=150&sort_by=popularity.desc'
+            kwTerms: ['disaster', 'natural disaster'],
+            url: 'discover/movie?vote_average.gte=6.2&vote_count.gte=120&sort_by=popularity.desc'
         },
         {
             title: '🎌 Случайное аниме',
@@ -652,6 +674,107 @@
         if (!bl.length) return list;
         return list.filter(function (item) {
             return bl.indexOf(item.id) === -1;
+        });
+    }
+
+    // =========================================================================
+    // ЖИВОЙ РЕЗОЛВЕР КЛЮЧЕВЫХ СЛОВ TMDB (ТОЧНЫЕ ID ДЛЯ ЭТТИ, ГАРЕМ, ИСЕКАЙ И Т.Д.)
+    // =========================================================================
+    var kwMemCache = null;
+
+    function getKwCache() {
+        if (!kwMemCache) {
+            var saved = Lampa.Storage.get(STORAGE_KW_CACHE, {});
+            kwMemCache = (saved && typeof saved === 'object') ? saved : {};
+        }
+        return kwMemCache;
+    }
+
+    function saveKwCache() {
+        if (kwMemCache) {
+            Lampa.Storage.set(STORAGE_KW_CACHE, kwMemCache);
+        }
+    }
+
+    function resolveKeywordIds(words, done) {
+        var cache = getKwCache();
+        var ids = [];
+        var pending = 0;
+
+        function finish() {
+            // Убираем дубликаты
+            var unique = [];
+            ids.forEach(function (id) {
+                if (id && unique.indexOf(id) === -1) unique.push(id);
+            });
+            done(unique);
+        }
+
+        if (!words || !words.length) {
+            done([]);
+            return;
+        }
+
+        words.forEach(function (w) {
+            var key = w.toLowerCase().trim();
+            if (cache[key] && cache[key].length) {
+                ids = ids.concat(cache[key]);
+                return;
+            }
+            pending++;
+            fetchTmdb(
+                'search/keyword?query=' + encodeURIComponent(key),
+                1,
+                function (res) {
+                    var found = [];
+                    var list = (res && res.results) ? res.results : [];
+                    // 1. Сначала ищем точное совпадение имени ключевого слова
+                    for (var i = 0; i < list.length; i++) {
+                        var nm = (list[i].name || '').toLowerCase().trim();
+                        if (nm === key) {
+                            found.push(String(list[i].id));
+                        }
+                    }
+                    // 2. Если точного нет — берём те, где название содержит искомую фразу (макс 2)
+                    if (!found.length) {
+                        for (var j = 0; j < list.length && found.length < 2; j++) {
+                            var nm2 = (list[j].name || '').toLowerCase().trim();
+                            if (nm2.indexOf(key) !== -1) {
+                                found.push(String(list[j].id));
+                            }
+                        }
+                    }
+                    if (found.length) {
+                        cache[key] = found;
+                        saveKwCache();
+                        ids = ids.concat(found);
+                    }
+                    pending--;
+                    if (pending === 0) finish();
+                },
+                function () {
+                    pending--;
+                    if (pending === 0) finish();
+                }
+            );
+        });
+
+        if (pending === 0) finish();
+    }
+
+    function resolveUrlWithKeywords(url, kwTerms, callback) {
+        if (!kwTerms || !kwTerms.length) {
+            callback(url);
+            return;
+        }
+        resolveKeywordIds(kwTerms, function (ids) {
+            if (!ids.length) {
+                callback(url);
+                return;
+            }
+            var cleaned = url.replace(/([?&])with_keywords=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
+            var sep = cleaned.indexOf('?') === -1 ? '?' : '&';
+            callback(cleaned + sep + 'with_keywords=' + ids.join('|'));
         });
     }
 
@@ -1085,7 +1208,11 @@
     function replaceSortInUrl(url, media, sortMode) {
         var today = getTodayIso();
         var dateField = media === 'tv' ? 'first_air_date' : 'primary_release_date';
-        var cleaned = url.replace(/([?&])sort_by=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
+        var workUrl = url;
+        if (workUrl.indexOf('trending/') === 0) {
+            workUrl = 'discover/' + (media === 'tv' ? 'tv' : 'movie') + '?vote_count.gte=50';
+        }
+        var cleaned = workUrl.replace(/([?&])sort_by=[^&]*/g, '$1').replace(/&&+/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
         var sep = cleaned.indexOf('?') === -1 ? '?' : '&';
 
         if (sortMode === 'newest') {
@@ -1102,18 +1229,20 @@
         if (sortMode === 'popular') {
             return cleaned + sep + 'sort_by=popularity.desc';
         }
-        return url;
+        return workUrl;
     }
 
     function openCollectionWithSort(col, sortMode) {
-        var finalUrl = sortMode === 'default' ? col.url : replaceSortInUrl(col.url, col.media || 'movie', sortMode);
-        Lampa.Activity.push({
-            url: finalUrl,
-            title: col.title,
-            component: 'category_full',
-            source: 'tmdb',
-            card_type: true,
-            page: 1
+        resolveUrlWithKeywords(col.url, col.kwTerms, function (resolvedUrl) {
+            var finalUrl = sortMode === 'default' ? resolvedUrl : replaceSortInUrl(resolvedUrl, col.media || 'movie', sortMode);
+            Lampa.Activity.push({
+                url: finalUrl,
+                title: col.title,
+                component: 'category_full',
+                source: 'tmdb',
+                card_type: true,
+                page: 1
+            });
         });
     }
 
@@ -1384,41 +1513,43 @@
         notify('🎲 Крутим рулетку...');
         var randomPage = Math.floor(Math.random() * 5) + 1;
 
-        fetchTmdb(
-            mode.url,
-            randomPage,
-            function (data) {
-                var results = filterOutBlacklisted((data && data.results) ? data.results : []);
-                if (!results.length) {
-                    fetchTmdb(
-                        mode.url,
-                        1,
-                        function (fb) {
-                            var list = filterOutBlacklisted((fb && fb.results) ? fb.results : []);
-                            if (!list.length) {
-                                notify('Ничего не найдено, попробуйте другой режим');
-                                return;
+        resolveUrlWithKeywords(mode.url, mode.kwTerms, function (resolvedUrl) {
+            fetchTmdb(
+                resolvedUrl,
+                randomPage,
+                function (data) {
+                    var results = filterOutBlacklisted((data && data.results) ? data.results : []);
+                    if (!results.length) {
+                        fetchTmdb(
+                            resolvedUrl,
+                            1,
+                            function (fb) {
+                                var list = filterOutBlacklisted((fb && fb.results) ? fb.results : []);
+                                if (!list.length) {
+                                    notify('Ничего не найдено, попробуйте другой режим');
+                                    return;
+                                }
+                                bumpStat('roulette');
+                                var picked = list[Math.floor(Math.random() * list.length)];
+                                notify('🎲 Выпал: ' + (picked.title || picked.name));
+                                openCardDirectly(picked, mode.media);
+                            },
+                            function () {
+                                notify('Ошибка TMDB (проверьте TMDB Proxy)');
                             }
-                            bumpStat('roulette');
-                            var picked = list[Math.floor(Math.random() * list.length)];
-                            notify('🎲 Выпал: ' + (picked.title || picked.name));
-                            openCardDirectly(picked, mode.media);
-                        },
-                        function () {
-                            notify('Ошибка TMDB (проверьте TMDB Proxy)');
-                        }
-                    );
-                    return;
+                        );
+                        return;
+                    }
+                    bumpStat('roulette');
+                    var picked = results[Math.floor(Math.random() * results.length)];
+                    notify('🎲 Выпал: ' + (picked.title || picked.name));
+                    openCardDirectly(picked, mode.media);
+                },
+                function () {
+                    notify('Ошибка подключения к TMDB');
                 }
-                bumpStat('roulette');
-                var picked = results[Math.floor(Math.random() * results.length)];
-                notify('🎲 Выпал: ' + (picked.title || picked.name));
-                openCardDirectly(picked, mode.media);
-            },
-            function () {
-                notify('Ошибка подключения к TMDB');
-            }
-        );
+            );
+        });
     }
 
     function openMovieOfTheDay() {
@@ -2422,6 +2553,7 @@
 
     function getSectionConfig(sectionId) {
         var today = getTodayIso();
+        var freshStart = getDaysAgoIso(75);
         var seasonStart = getDaysAgoIso(120);
         var ongoingStart = getDaysAgoIso(180);
 
@@ -2452,14 +2584,16 @@
                         url: 'discover/tv?with_genres=16&with_origin_country=JP&vote_average.gte=8.0&vote_count.gte=200&sort_by=vote_average.desc'
                     },
                     {
-                        title: 'Исекай и Фэнтези',
+                        title: 'Исекай (Другой мир)',
                         media: 'tv',
-                        url: 'discover/tv?with_genres=16,10765&with_origin_country=JP&vote_average.gte=7.0&vote_count.gte=50&sort_by=popularity.desc'
+                        kwTerms: ['isekai'],
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc'
                     },
                     {
                         title: 'Этти и Гарем',
                         media: 'tv',
-                        url: 'discover/tv?with_genres=16&with_origin_country=JP&with_keywords=210024|224636|195669|231340|207826&sort_by=popularity.desc'
+                        kwTerms: ['ecchi', 'harem'],
+                        url: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc'
                     },
                     {
                         title: 'Полнометражное аниме',
@@ -2477,6 +2611,11 @@
                 media: 'tv',
                 rows: [
                     {
+                        title: 'Новинки дорам (Новые → Старые)',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&first_air_date.gte=' + freshStart + '&first_air_date.lte=' + today + '&vote_count.gte=3&sort_by=first_air_date.desc'
+                    },
+                    {
                         title: 'Популярное этого сезона',
                         media: 'tv',
                         url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
@@ -2484,7 +2623,7 @@
                     {
                         title: 'Онгоинги (выходят сейчас)',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR&without_genres=16&first_air_date.gte=' + ongoingStart + '&first_air_date.lte=' + today + '&sort_by=first_air_date.desc&vote_count.gte=3'
+                        url: 'discover/tv?with_origin_country=KR&without_genres=16&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&sort_by=popularity.desc&vote_count.gte=3'
                     },
                     {
                         title: 'Популярные K-Drama (Корея)',
@@ -2522,9 +2661,14 @@
                 media: 'tv',
                 rows: [
                     {
-                        title: 'Популярное этого сезона',
+                        title: 'Новинки сериалов',
                         media: 'tv',
-                        url: 'discover/tv?without_genres=16&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
+                        url: 'discover/tv?without_genres=16&first_air_date.gte=' + freshStart + '&first_air_date.lte=' + today + '&vote_count.gte=10&sort_by=first_air_date.desc'
+                    },
+                    {
+                        title: 'Сейчас смотрят (В тренде)',
+                        media: 'tv',
+                        url: 'trending/tv/week'
                     },
                     {
                         title: 'Онгоинги (выходят сейчас)',
@@ -2562,14 +2706,19 @@
             media: 'movie',
             rows: [
                 {
-                    title: 'Популярное этого сезона',
+                    title: 'Новинки кино',
                     media: 'movie',
-                    url: 'discover/movie?primary_release_date.gte=' + seasonStart + '&primary_release_date.lte=' + today + '&sort_by=popularity.desc'
+                    url: 'discover/movie?primary_release_date.gte=' + freshStart + '&primary_release_date.lte=' + today + '&vote_count.gte=15&sort_by=primary_release_date.desc'
                 },
                 {
-                    title: 'Популярные фильмы',
+                    title: 'Сейчас смотрят (В тренде)',
                     media: 'movie',
-                    url: 'discover/movie?vote_count.gte=300&sort_by=popularity.desc'
+                    url: 'trending/movie/week'
+                },
+                {
+                    title: 'Популярное этого сезона',
+                    media: 'movie',
+                    url: 'discover/movie?primary_release_date.gte=' + seasonStart + '&primary_release_date.lte=' + today + '&vote_count.gte=30&sort_by=popularity.desc'
                 },
                 {
                     title: 'Топ по рейтингу',
@@ -2579,7 +2728,8 @@
                 {
                     title: 'Лучшие фильмы-катастрофы',
                     media: 'movie',
-                    url: 'discover/movie?with_keywords=10596|10685|10349&vote_average.gte=6.4&vote_count.gte=250&sort_by=vote_average.desc'
+                    kwTerms: ['disaster', 'natural disaster'],
+                    url: 'discover/movie?vote_average.gte=6.2&vote_count.gte=200&sort_by=vote_average.desc'
                 },
                 {
                     title: 'На один вечер (до 95 минут)',
@@ -2598,7 +2748,7 @@
     function openSectionFilter(sectionId) {
         var media = sectionId === 'movies' ? 'movie' : 'tv';
         var yearNow = getCurrentYear();
-        var st = { genreParam: '', genreLabel: 'Все', country: '', yearFrom: '', yearTo: '', sort: 'popular' };
+        var st = { genreParam: '', kwTerms: null, genreLabel: 'Все', country: '', yearFrom: '', yearTo: '', sort: 'popular' };
 
         if (sectionId === 'anime') st.country = 'JP';
         if (sectionId === 'dorama') st.country = 'KR';
@@ -2606,17 +2756,13 @@
         function applyFilter() {
             var params = [];
             if (sectionId === 'anime') {
-                params.push('with_genres=16' + (st.genreParam && st.genreParam.indexOf('kw:') !== 0 ? ',' + st.genreParam : ''));
-                if (st.genreParam && st.genreParam.indexOf('kw:') === 0) {
-                    params.push('with_keywords=' + st.genreParam.slice(3));
-                }
+                params.push('with_genres=16' + (st.genreParam ? ',' + st.genreParam : ''));
             } else {
                 if (sectionId === 'dorama' || sectionId === 'tv') {
                     params.push('without_genres=16');
                 }
                 if (st.genreParam) {
-                    if (st.genreParam.indexOf('kw:') === 0) params.push('with_keywords=' + st.genreParam.slice(3));
-                    else params.push('with_genres=' + st.genreParam);
+                    params.push('with_genres=' + st.genreParam);
                 }
             }
 
@@ -2626,12 +2772,15 @@
             if (st.yearFrom) params.push(df + '.gte=' + st.yearFrom + '-01-01');
             if (st.yearTo) params.push(df + '.lte=' + st.yearTo + '-12-31');
 
-            params.push('vote_count.gte=10');
+            if (!st.kwTerms) {
+                params.push('vote_count.gte=10');
+            }
 
             var baseUrl = 'discover/' + media + '?' + params.join('&');
             openCollectionWithSort({
                 title: '🎛️ Фильтр: ' + st.genreLabel,
                 media: media,
+                kwTerms: st.kwTerms,
                 url: baseUrl
             }, st.sort);
         }
@@ -2708,45 +2857,45 @@
             var genres;
             if (sectionId === 'anime') {
                 genres = [
-                    { title: '✨ Все жанры аниме', val: '' },
-                    { title: '⚔️ Экшен / Сёнэн', val: '10759' },
-                    { title: '🧙 Исекай / Фэнтези', val: '10765' },
-                    { title: '🔥 Этти (Ecchi)', val: 'kw:210024|195669|231340' },
-                    { title: '💘 Гарем (Harem)', val: 'kw:224636|207826|210024' },
-                    { title: '💖 Романтика / Драма', val: '18' },
-                    { title: '🤖 Киберпанк / Sci-Fi', val: 'kw:12190|4565|9882' },
-                    { title: '🩸 Мрачный сэйнэн / Триллер', val: '9648' },
-                    { title: '😂 Комедия / Повседневность', val: '35' }
+                    { title: '✨ Все жанры аниме', val: '', kw: null },
+                    { title: '⚔️ Экшен / Сёнэн', val: '10759', kw: null },
+                    { title: '🧙 Исекай (Другой мир)', val: '', kw: ['isekai'] },
+                    { title: '🔥 Этти (Ecchi)', val: '', kw: ['ecchi'] },
+                    { title: '💘 Гарем (Harem)', val: '', kw: ['harem'] },
+                    { title: '💖 Романтика / Драма', val: '18', kw: null },
+                    { title: '🤖 Киберпанк / Меха', val: '', kw: ['cyberpunk', 'mecha'] },
+                    { title: '🩸 Мрачный сэйнэн / Триллер', val: '9648', kw: null },
+                    { title: '😂 Комедия / Повседневность', val: '35', kw: null }
                 ];
             } else if (sectionId === 'dorama') {
                 genres = [
-                    { title: '✨ Все жанры дорам', val: '' },
-                    { title: '💖 Романтика / Драма', val: '18' },
-                    { title: '🔪 Триллер / Детектив', val: '80,9648' },
-                    { title: '🐉 Фэнтези / Исторические', val: '10765' },
-                    { title: '😂 Комедия', val: '35' },
-                    { title: '⚔️ Боевик / Приключения', val: '10759' }
+                    { title: '✨ Все жанры дорам', val: '', kw: null },
+                    { title: '💖 Романтика / Драма', val: '18', kw: null },
+                    { title: '🔪 Триллер / Детектив', val: '80,9648', kw: null },
+                    { title: '🐉 Фэнтези / Исторические', val: '10765', kw: null },
+                    { title: '😂 Комедия', val: '35', kw: null },
+                    { title: '⚔️ Боевик / Приключения', val: '10759', kw: null }
                 ];
             } else if (sectionId === 'tv') {
                 genres = [
-                    { title: '✨ Все жанры сериалов', val: '' },
-                    { title: '🚀 Фантастика и Фэнтези', val: '10765' },
-                    { title: '🔪 Криминал и Детектив', val: '80,9648' },
-                    { title: '⚔️ Боевик и Приключения', val: '10759' },
-                    { title: '🎭 Драма', val: '18' },
-                    { title: '😂 Комедия', val: '35' }
+                    { title: '✨ Все жанры сериалов', val: '', kw: null },
+                    { title: '🚀 Фантастика и Фэнтези', val: '10765', kw: null },
+                    { title: '🔪 Криминал и Детектив', val: '80,9648', kw: null },
+                    { title: '⚔️ Боевик и Приключения', val: '10759', kw: null },
+                    { title: '🎭 Драма', val: '18', kw: null },
+                    { title: '😂 Комедия', val: '35', kw: null }
                 ];
             } else {
                 genres = [
-                    { title: '✨ Все жанры фильмов', val: '' },
-                    { title: '🌋 Катастрофы и выживание', val: 'kw:10596|10685|10349' },
-                    { title: '⚔️ Боевик', val: '28' },
-                    { title: '🚀 Фантастика', val: '878' },
-                    { title: '🔪 Триллер / Детектив', val: '53,9648' },
-                    { title: '😂 Комедия', val: '35' },
-                    { title: '😱 Ужасы', val: '27' },
-                    { title: '🎭 Драма', val: '18' },
-                    { title: '🧭 Приключения', val: '12' }
+                    { title: '✨ Все жанры фильмов', val: '', kw: null },
+                    { title: '🌋 Катастрофы и выживание', val: '', kw: ['disaster', 'natural disaster'] },
+                    { title: '⚔️ Боевик', val: '28', kw: null },
+                    { title: '🚀 Фантастика', val: '878', kw: null },
+                    { title: '🔪 Триллер / Детектив', val: '53,9648', kw: null },
+                    { title: '😂 Комедия', val: '35', kw: null },
+                    { title: '😱 Ужасы', val: '27', kw: null },
+                    { title: '🎭 Драма', val: '18', kw: null },
+                    { title: '🧭 Приключения', val: '12', kw: null }
                 ];
             }
 
@@ -2755,6 +2904,7 @@
                 items: genres,
                 onSelect: function (s) {
                     st.genreParam = s.val;
+                    st.kwTerms = s.kw || null;
                     st.genreLabel = s.title;
                     if (sectionId === 'anime') stepYear();
                     else stepCountry();
@@ -2793,47 +2943,49 @@
                 var finished = 0;
 
                 cfg.rows.forEach(function (row, idx) {
-                    fetchTmdb(
-                        row.url,
-                        1,
-                        function (json) {
-                            var res = (json && json.results) ? json.results : [];
-                            if (res.length) {
-                                loaded[idx] = {
-                                    results: res,
-                                    title: row.title,
-                                    url: row.url,
-                                    total_pages: (json && json.total_pages) ? json.total_pages : 1,
-                                    onMore: function () {
-                                        Lampa.Select.show({
-                                            title: row.title + ' — Действия',
-                                            items: [
-                                                { title: '🎛️ Фильтр раздела (Жанр / Год / Страна / Сортировка)', act: 'filter' },
-                                                { title: '📋 Открыть всю ленту полностью', act: 'all' },
-                                                { title: '🆕 Вся лента: От новых к старым', act: 'newest' }
-                                            ],
-                                            onSelect: function (sel) {
-                                                if (sel.act === 'filter') {
-                                                    openSectionFilter(cfg.id);
-                                                } else if (sel.act === 'all') {
-                                                    openCollectionWithSort(row, 'default');
-                                                } else if (sel.act === 'newest') {
-                                                    openCollectionWithSort(row, 'newest');
+                    resolveUrlWithKeywords(row.url, row.kwTerms, function (resolvedUrl) {
+                        fetchTmdb(
+                            resolvedUrl,
+                            1,
+                            function (json) {
+                                var res = (json && json.results) ? json.results : [];
+                                if (res.length) {
+                                    loaded[idx] = {
+                                        results: res,
+                                        title: row.title,
+                                        url: resolvedUrl,
+                                        total_pages: (json && json.total_pages) ? json.total_pages : 1,
+                                        onMore: function () {
+                                            Lampa.Select.show({
+                                                title: row.title + ' — Действия',
+                                                items: [
+                                                    { title: '🎛️ Фильтр раздела (Жанр / Год / Страна / Сортировка)', act: 'filter' },
+                                                    { title: '📋 Открыть всю ленту полностью', act: 'all' },
+                                                    { title: '🆕 Вся лента: От новых к старым', act: 'newest' }
+                                                ],
+                                                onSelect: function (sel) {
+                                                    if (sel.act === 'filter') {
+                                                        openSectionFilter(cfg.id);
+                                                    } else if (sel.act === 'all') {
+                                                        openCollectionWithSort({ title: row.title, media: row.media, url: resolvedUrl }, 'default');
+                                                    } else if (sel.act === 'newest') {
+                                                        openCollectionWithSort({ title: row.title, media: row.media, url: resolvedUrl }, 'newest');
+                                                    }
+                                                },
+                                                onBack: function () {
+                                                    Lampa.Controller.toggle('content');
                                                 }
-                                            },
-                                            onBack: function () {
-                                                Lampa.Controller.toggle('content');
-                                            }
-                                        });
-                                    }
-                                };
+                                            });
+                                        }
+                                    };
+                                }
+                                checkDone();
+                            },
+                            function () {
+                                checkDone();
                             }
-                            checkDone();
-                        },
-                        function () {
-                            checkDone();
-                        }
-                    );
+                        );
+                    });
                 });
 
                 function checkDone() {
