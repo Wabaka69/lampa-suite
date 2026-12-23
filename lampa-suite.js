@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.0.0';
+    var PLUGIN_VERSION = '3.1.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -1058,6 +1058,16 @@
         css.push('.lampa-suite-tile__ico { font-size: 1.55em; line-height: 1; margin-bottom: 0.35em; }');
         css.push('.lampa-suite-tile__title { font-size: 1.02em; font-weight: 800; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('.lampa-suite-tile__sub { font-size: 0.76em; opacity: 0.75; color: #ffffff; margin-top: 0.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
+        css.push('.lampa-suite-cw-section { padding: 0.2em 1.5em 1.1em 1.5em; }');
+        css.push('.lampa-suite-cw-head { font-size: 1.32em; font-weight: 800; color: #f8fafc; border-left: 4px solid #ff4d8d; padding-left: 0.55em; margin-bottom: 0.7em; }');
+        css.push('.lampa-suite-cw-row { display: flex; flex-wrap: nowrap; gap: 0.85em; overflow-x: auto; padding-bottom: 0.4em; }');
+        css.push('.lampa-suite-cw-card { flex: 0 0 9.5em; cursor: pointer; }');
+        css.push('.lampa-suite-cw-poster { position: relative; width: 100%; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: #181a24; border: 2px solid transparent; }');
+        css.push('.lampa-suite-cw-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }');
+        css.push('.lampa-suite-cw-card.focus .lampa-suite-cw-poster, .lampa-suite-cw-card.hover .lampa-suite-cw-poster { border-color: #ff4d8d !important; transform: scale(1.04); }');
+        css.push('.lampa-suite-cw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.22); }');
+        css.push('.lampa-suite-cw-bar > i { display: block; height: 100%; width: 55%; background: linear-gradient(90deg, #ff2e7a, #ff8fab); }');
+        css.push('.lampa-suite-cw-name { font-size: 0.86em; font-weight: 600; color: #f1f5f9; margin-top: 0.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
 
         // Антиспойлер для сериалов
         if (getSetting('suite_mod_card_info') && getSetting('suite_antispoiler')) {
@@ -3354,6 +3364,8 @@
                     var root = self.render();
                     if (!root || !root.length) return;
                     root.find('.items-line').each(function () {
+                        var lineTitle = ($(this).find('.items-line__title').text() || '').trim();
+                        if (lineTitle.indexOf('Продолжить просмотр') !== -1) return;
                         var firstCard = $(this).find('.card').first();
                         if (!firstCard.length || firstCard.hasClass('lampa-suite-more-card')) return;
                         firstCard.addClass('lampa-suite-more-card');
@@ -3381,6 +3393,28 @@
                     if (finished < total) return;
 
                     var readyRows = loaded.filter(function (item) { return !!item; });
+
+                    // Вставляем «▶ Продолжить просмотр» строго ВТОРОЙ лентой (после 1-й ленты)
+                    var cwItems = getContinueWatchingList(cfg.id);
+                    if (cwItems.length) {
+                        var cwRow = {
+                            results: cwItems,
+                            title: '▶ Продолжить просмотр',
+                            url: '',
+                            total_pages: 1,
+                            card_events: {
+                                onEnter: function (target, item) {
+                                    openCardDirectly(item, cfg.media);
+                                }
+                            }
+                        };
+                        if (readyRows.length >= 1) {
+                            readyRows.splice(1, 0, cwRow);
+                        } else {
+                            readyRows.unshift(cwRow);
+                        }
+                    }
+
                     self.activity.loader(false);
 
                     if (!readyRows.length) {
@@ -4767,13 +4801,81 @@
         });
     }
 
-    // --- #9 ПАНЕЛЬ БЫСТРЫХ ПЛИТОК НА ГЛАВНОЙ ---
-    function injectHomeTiles(render) {
-        if (!getSetting('suite_home_tiles')) return;
-        if (!render || !render.length || render.find('.lampa-suite-tiles-wrap').length) return;
+    // --- СПИСОК «ПРОДОЛЖИТЬ ПРОСМОТР» (ДЛЯ ГЛАВНОЙ И КАЖДОГО РАЗДЕЛА) ---
+    function getContinueWatchingList(sectionId) {
+        var fav = Lampa.Storage.get('favorite', {});
+        var cards = (fav && Array.isArray(fav.card)) ? fav.card : [];
+        if (!cards.length) return [];
 
+        var mapById = {};
+        cards.forEach(function (c) {
+            if (c && c.id) mapById[c.id] = c;
+        });
+
+        var orderedIds = [];
+        if (fav && Array.isArray(fav.history) && fav.history.length) {
+            orderedIds = orderedIds.concat(fav.history);
+        }
+        if (fav && Array.isArray(fav.wath) && fav.wath.length) {
+            fav.wath.forEach(function (id) {
+                if (orderedIds.indexOf(id) === -1) orderedIds.push(id);
+            });
+        }
+
+        var list = [];
+        orderedIds.forEach(function (id) {
+            var card = mapById[id];
+            if (!card) return;
+            if (!sectionId || sectionId === 'all') {
+                list.push(card);
+                return;
+            }
+            var cat = detectMovieCategory(card);
+            if (sectionId === 'anime' && cat.isAnime) list.push(card);
+            else if (sectionId === 'dorama' && cat.isDorama) list.push(card);
+            else if (sectionId === 'tv' && cat.isTv && !cat.isAnime && !cat.isDorama) list.push(card);
+            else if (sectionId === 'movies' && !cat.isTv && !cat.isAnime) list.push(card);
+        });
+
+        return list.slice(0, 14);
+    }
+
+    // --- #9 ПАНЕЛЬ БЫСТРЫХ ПЛИТОК + «ПРОДОЛЖИТЬ ПРОСМОТР» НА ГЛАВНОЙ ---
+    function injectHomeTiles(render) {
+        if (!render || !render.length) return;
         var scrollBody = render.find('.scroll__body').first();
         if (!scrollBody.length) return;
+
+        // 1. «Продолжить просмотр» на Главной (если есть история)
+        if (!render.find('.lampa-suite-cw-section').length) {
+            var cwList = getContinueWatchingList('all');
+            if (cwList.length) {
+                var cwWrap = $('<div class="lampa-suite-cw-section"><div class="lampa-suite-cw-head">▶ Продолжить просмотр</div><div class="lampa-suite-cw-row"></div></div>');
+                var rowEl = cwWrap.find('.lampa-suite-cw-row');
+                cwList.forEach(function (card) {
+                    var img = card.poster_path ? Lampa.TMDB.image('t/p/w300' + card.poster_path) : '';
+                    var nm = card.title || card.name || 'Без названия';
+                    var cEl = $(
+                        '<div class="lampa-suite-cw-card selector">' +
+                            '<div class="lampa-suite-cw-poster">' +
+                                (img ? '<img src="' + img + '" alt="" />' : '') +
+                                '<div class="lampa-suite-cw-bar"><i></i></div>' +
+                            '</div>' +
+                            '<div class="lampa-suite-cw-name"></div>' +
+                        '</div>'
+                    );
+                    cEl.find('.lampa-suite-cw-name').text(nm);
+                    cEl.on('hover:enter', function () {
+                        openCardDirectly(card);
+                    });
+                    rowEl.append(cEl);
+                });
+                scrollBody.prepend(cwWrap);
+            }
+        }
+
+        // 2. Панель быстрых плиток на самом верху Главной
+        if (!getSetting('suite_home_tiles') || render.find('.lampa-suite-tiles-wrap').length) return;
 
         var tiles = [
             { ico: '🤖', title: 'ИИ-Советник', sub: 'Спроси Gemini AI', fn: openAiAdvisor },
@@ -4846,10 +4948,11 @@
             return;
         }
 
-        var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
         var xhr = new XMLHttpRequest();
         xhr.open('POST', url, true);
         xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('x-goog-api-key', apiKey);
         xhr.timeout = 20000;
 
         xhr.onreadystatechange = function () {
