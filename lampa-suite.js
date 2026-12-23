@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.0.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
 
@@ -512,30 +512,50 @@
         openCardDirectly(picked);
     }
 
+    function fetchTmdbPage(endpoint, page, onSuccess, onError) {
+        var network = new Lampa.Reguest();
+        var lang = Lampa.Storage.get('language', 'ru');
+        var sep = endpoint.indexOf('?') === -1 ? '?' : '&';
+        var fullEndpoint = endpoint + sep + 'api_key=' + Lampa.TMDB.key() + '&language=' + lang + '&page=' + page;
+        var apiUrl = Lampa.TMDB.api(fullEndpoint);
+
+        network.silent(
+            apiUrl,
+            function (data) {
+                onSuccess(data);
+            },
+            function (a, c) {
+                if (window.console && console.error) {
+                    console.error('Lampa Suite Roulette TMDB error:', a, c, apiUrl);
+                }
+                onError(a, c);
+            }
+        );
+    }
+
     function spinRoulette(mode) {
         if (mode.from_favorite) {
             spinFromFavorites();
             return;
         }
 
-        notify('🎲 Крутим рулетку...');
-        var randomPage = Math.floor(Math.random() * 8) + 1;
-        var sep = mode.url.indexOf('?') === -1 ? '?' : '&';
-        var queryUrl = mode.url + sep + 'page=' + randomPage;
-
-        if (!Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb) {
-            notify('TMDB API недоступен');
+        if (!Lampa.TMDB || !Lampa.TMDB.api || !Lampa.TMDB.key) {
+            notify('TMDB API недоступен в этой версии Lampa');
             return;
         }
 
-        Lampa.Api.sources.tmdb.list(
-            { url: queryUrl, page: randomPage },
+        notify('🎲 Крутим рулетку...');
+        var randomPage = Math.floor(Math.random() * 5) + 1;
+
+        fetchTmdbPage(
+            mode.url,
+            randomPage,
             function (data) {
                 var results = (data && data.results) ? data.results : [];
                 if (!results.length) {
-                    // Запасной запрос на 1-ю страницу
-                    Lampa.Api.sources.tmdb.list(
-                        { url: mode.url, page: 1 },
+                    fetchTmdbPage(
+                        mode.url,
+                        1,
                         function (fallback) {
                             var list = (fallback && fallback.results) ? fallback.results : [];
                             if (!list.length) {
@@ -545,7 +565,7 @@
                             openCardDirectly(list[Math.floor(Math.random() * list.length)]);
                         },
                         function () {
-                            notify('Ошибка загрузки TMDB');
+                            notify('Ошибка загрузки TMDB (проверьте TMDB Proxy в настройках Lampa)');
                         }
                     );
                     return;
@@ -554,7 +574,7 @@
                 openCardDirectly(picked);
             },
             function () {
-                notify('Ошибка подключения к TMDB');
+                notify('Ошибка подключения к TMDB (проверьте TMDB Proxy в настройках Lampa)');
             }
         );
     }
