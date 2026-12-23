@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.3.2';
+    var PLUGIN_VERSION = '3.3.3';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -5150,7 +5150,7 @@
                     } catch (e) {
                         if (onError) onError('parse');
                     }
-                } else if ((xhr.status === 404 || xhr.status === 429) && modelIdx + 1 < models.length) {
+                } else if ((xhr.status === 404 || xhr.status === 429 || xhr.status === 503 || xhr.status === 500) && modelIdx + 1 < models.length) {
                     sendReq(modelIdx + 1);
                 } else {
                     var keyHint = apiKey.slice(0, 6) + '...' + apiKey.slice(-4) + ' (len ' + apiKey.length + ')';
