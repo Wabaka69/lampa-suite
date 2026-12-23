@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.1.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -24,6 +24,8 @@
         suite_mod_tools: true,
 
         // Модуль 1: Интерфейс и темы
+        suite_full_skin: 'tokyo',
+        suite_clean_menu: true,
         suite_theme: 'default',
         suite_accent: 'default',
         suite_custom_accent: '',
@@ -654,8 +656,185 @@
     }
 
     // =========================================================================
-    // МОДУЛЬ 1: ИНТЕРФЕЙС, ТЕМЫ, ДИММЕР, ZEN, РЕДАКТОР МЕНЮ И FPS
+    // МОДУЛЬ 1: ИНТЕРФЕЙС, ПОЛНЫЕ ОБОЛОЧКИ (SKINS), ТЕМЫ, ДИММЕР, ZEN И FPS
     // =========================================================================
+    function buildFullSkinCss(skin) {
+        if (!skin || skin === 'off') return '';
+        var s = [];
+
+        // Общая база для всех полных оболочек: новая типографика, скрытие дефолтного лого и плавные переходы
+        s.push('body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important; -webkit-font-smoothing: antialiased; }');
+        s.push('.head__logo-icon svg { display: none !important; }');
+        s.push('.lampa-suite-brand-pill { display: inline-flex; align-items: center; gap: 0.45em; font-weight: 800; letter-spacing: 0.08em; font-size: 1.05em; padding: 0.28em 0.75em; border-radius: 999px; white-space: nowrap; }');
+        s.push('.items-line__title { font-weight: 700 !important; letter-spacing: -0.015em !important; }');
+        s.push('.card__title { font-weight: 600 !important; letter-spacing: -0.01em !important; margin-top: 0.55em !important; }');
+
+        if (skin === 'appletv') {
+            // --- APPLE TV+ / VISIONOS GLASS ---
+            s.push('body, .background { background: radial-gradient(circle at 18% 12%, #1a2238 0%, #0b0e17 48%, #05070c 100%) !important; }');
+            s.push('.background__one, .background__two { opacity: 0.45 !important; filter: blur(28px) saturate(140%) !important; }');
+
+            // Плавающая стеклянная шапка
+            s.push('.head { position: fixed !important; top: 0.8em !important; left: 1.2em !important; right: 1.2em !important; width: auto !important; border-radius: 22px !important; background: rgba(24, 28, 40, 0.58) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.42) !important; padding: 0.5em 1.1em !important; z-index: 25 !important; }');
+            s.push('.head__action { border-radius: 999px !important; background: rgba(255, 255, 255, 0.08) !important; transition: all 0.2s ease !important; }');
+            s.push('.head__action.focus, .head__action.hover { background: #ffffff !important; color: #000000 !important; transform: scale(1.08) !important; box-shadow: 0 6px 20px rgba(255, 255, 255, 0.28) !important; }');
+            s.push('.lampa-suite-brand-pill { background: rgba(255, 255, 255, 0.12); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.22); }');
+
+            // Плавающий стеклянный док-сайдбар
+            s.push('.menu { margin: 5.2em 0 1.2em 1.2em !important; border-radius: 26px !important; background: rgba(22, 26, 38, 0.62) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.13) !important; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48) !important; padding: 0.8em 0.55em !important; }');
+            s.push('.menu__item { border-radius: 16px !important; margin-bottom: 0.25em !important; padding: 0.7em 0.9em !important; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: #ffffff !important; color: #0a0a0c !important; box-shadow: 0 8px 24px rgba(255, 255, 255, 0.22) !important; transform: scale(1.03) !important; }');
+            s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg { color: #0a0a0c !important; }');
+
+            // Карточки фильмов в стиле Apple TV+
+            s.push('.card__view, .card__img { border-radius: 18px !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important; transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.26s ease !important; }');
+            s.push('.card__view::after { border-radius: 18px !important; border-width: 2.5px !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07) translateY(-5px) !important; box-shadow: 0 22px 46px rgba(0, 0, 0, 0.72), 0 0 0 2.5px rgba(255, 255, 255, 0.9) !important; }');
+            s.push('.card.focus .card__view::after { border-color: rgba(255, 255, 255, 0.95) !important; }');
+            s.push('.card__vote { border-radius: 999px !important; background: rgba(15, 18, 28, 0.78) !important; backdrop-filter: blur(10px) !important; padding: 0.2em 0.55em !important; font-weight: 700 !important; border: 1px solid rgba(255,255,255,0.18) !important; }');
+            s.push('.card__type, .card__quality { border-radius: 999px !important; backdrop-filter: blur(8px) !important; }');
+
+            // Страница фильма (Full)
+            s.push('.full-start-new__body, .full-start__body { padding-top: 2.5em !important; }');
+            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.14) !important; backdrop-filter: blur(18px) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; padding: 0.75em 1.35em !important; font-weight: 600 !important; transition: all 0.2s ease !important; }');
+            s.push('.full-start__button.focus, .full-start__button.hover, .simple-button.focus { background: #ffffff !important; color: #000000 !important; transform: scale(1.06) !important; box-shadow: 0 10px 30px rgba(255, 255, 255, 0.28) !important; }');
+            s.push('.full-start-new__poster, .full-start__poster { border-radius: 22px !important; overflow: hidden !important; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7) !important; }');
+
+            // Настройки, списки выбора и модальные окна
+            s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(20, 24, 36, 0.84) !important; backdrop-filter: blur(32px) saturate(180%) !important; -webkit-backdrop-filter: blur(32px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; border-radius: 26px !important; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.68) !important; }');
+            s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 14px !important; margin-bottom: 0.3em !important; transition: all 0.16s ease !important; }');
+            s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: #ffffff !important; color: #000000 !important; transform: scale(1.015) !important; }');
+            s.push('.settings-param.focus .settings-param__descr, .selectbox-item.focus .selectbox-item__subtitle { color: rgba(0, 0, 0, 0.7) !important; }');
+        } else if (skin === 'netflix') {
+            // --- NETFLIX / CINEMA DARK ---
+            s.push('body, .background { background: #09090b !important; }');
+            s.push('.background__one, .background__two { opacity: 0.35 !important; }');
+            s.push('.head { background: linear-gradient(180deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.45) 75%, transparent 100%) !important; padding: 0.8em 1.5em !important; }');
+            s.push('.lampa-suite-brand-pill { background: #e50914; color: #ffffff; border-radius: 6px; letter-spacing: 0.12em; box-shadow: 0 4px 16px rgba(229, 9, 20, 0.45); }');
+            s.push('.head__action.focus, .head__action.hover { background: #e50914 !important; color: #ffffff !important; }');
+
+            s.push('.menu { background: linear-gradient(90deg, #050507 0%, rgba(9,9,11,0.92) 100%) !important; border-right: 1px solid rgba(255,255,255,0.06) !important; }');
+            s.push('.menu__item { border-radius: 8px !important; border-left: 3px solid transparent !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: rgba(229, 9, 20, 0.18) !important; border-left: 3px solid #e50914 !important; color: #ffffff !important; }');
+
+            s.push('.items-line__title { font-weight: 800 !important; font-size: 1.45em !important; text-transform: none !important; color: #f5f5f5 !important; }');
+            s.push('.card__view, .card__img { border-radius: 8px !important; transition: transform 0.22s ease, box-shadow 0.22s ease !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.09) !important; box-shadow: 0 18px 40px rgba(0,0,0,0.85), 0 0 0 2.5px #e50914, 0 0 24px rgba(229, 9, 20, 0.55) !important; z-index: 5 !important; }');
+            s.push('.card.focus .card__view::after { border-color: #e50914 !important; border-radius: 8px !important; }');
+            s.push('.card__vote { background: #e50914 !important; color: #fff !important; font-weight: 800 !important; border-radius: 4px !important; }');
+
+            s.push('.full-start__button, .simple-button { border-radius: 6px !important; background: rgba(255,255,255,0.12) !important; font-weight: 700 !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus { background: #e50914 !important; color: #ffffff !important; box-shadow: 0 8px 26px rgba(229, 9, 20, 0.55) !important; transform: scale(1.05) !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: #111115 !important; border: 1px solid rgba(255,255,255,0.09) !important; border-radius: 12px !important; }');
+            s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: #e50914 !important; color: #ffffff !important; border-radius: 8px !important; }');
+        } else if (skin === 'cyber') {
+            // --- CYBER / NEON OS ---
+            s.push('body, .background { background: linear-gradient(145deg, #050614 0%, #0b0e28 50%, #120924 100%) !important; }');
+            s.push('.head { background: rgba(8, 10, 28, 0.72) !important; backdrop-filter: blur(20px) !important; border-bottom: 1px solid rgba(0, 245, 212, 0.25) !important; }');
+            s.push('.lampa-suite-brand-pill { background: linear-gradient(90deg, rgba(0,245,212,0.18), rgba(168,85,247,0.25)); color: #00f5d4; border: 1px solid rgba(0, 245, 212, 0.55); box-shadow: 0 0 16px rgba(0, 245, 212, 0.3); }');
+            s.push('.head__action.focus, .head__action.hover { background: #00f5d4 !important; color: #050614 !important; box-shadow: 0 0 18px rgba(0, 245, 212, 0.6) !important; }');
+
+            s.push('.menu { background: rgba(7, 9, 24, 0.82) !important; backdrop-filter: blur(22px) !important; border-right: 1px solid rgba(168, 85, 247, 0.3) !important; }');
+            s.push('.menu__item { border-radius: 12px !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; font-weight: 700 !important; box-shadow: 0 0 22px rgba(0, 245, 212, 0.4) !important; }');
+
+            s.push('.items-line__title { border-left: 4px solid #00f5d4 !important; padding-left: 0.55em !important; color: #f0f9ff !important; text-shadow: 0 0 12px rgba(0, 245, 212, 0.35); }');
+            s.push('.card__view, .card__img { border-radius: 14px !important; border: 1px solid rgba(168, 85, 247, 0.22) !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07) !important; box-shadow: 0 0 0 2px #00f5d4, 0 0 28px rgba(0, 245, 212, 0.5), 0 0 42px rgba(168, 85, 247, 0.35) !important; }');
+            s.push('.card.focus .card__view::after { border-color: #00f5d4 !important; border-radius: 14px !important; }');
+            s.push('.card__vote { background: rgba(5, 6, 20, 0.85) !important; color: #00f5d4 !important; border: 1px solid #00f5d4 !important; border-radius: 8px !important; }');
+
+            s.push('.full-start__button, .simple-button { border-radius: 12px !important; background: rgba(168, 85, 247, 0.16) !important; border: 1px solid rgba(168, 85, 247, 0.45) !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; font-weight: 700 !important; box-shadow: 0 0 24px rgba(0, 245, 212, 0.55) !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(10, 12, 32, 0.92) !important; backdrop-filter: blur(26px) !important; border: 1px solid rgba(0, 245, 212, 0.32) !important; border-radius: 18px !important; }');
+            s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; border-radius: 10px !important; }');
+        } else if (skin === 'tokyo') {
+            // --- TOKYO+ (MODERN ANIME / DRAMA EDITORIAL) ---
+            s.push('body, .background { background: radial-gradient(circle at 82% 10%, rgba(255, 77, 141, 0.14) 0%, #0f1016 42%, #090a0f 100%) !important; }');
+            s.push('.background__one, .background__two { opacity: 0.38 !important; filter: saturate(120%) !important; }');
+
+            // Чистая верхняя шапка с сакуровым акцентом
+            s.push('.head { background: linear-gradient(180deg, rgba(15, 16, 22, 0.92) 0%, rgba(15, 16, 22, 0.62) 80%, transparent 100%) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; padding: 0.7em 1.4em !important; border-bottom: 1px solid rgba(255, 77, 141, 0.16) !important; }');
+            s.push('.lampa-suite-brand-pill { background: linear-gradient(135deg, #ff4d8d, #ff2e7a); color: #ffffff; border-radius: 999px; letter-spacing: 0.12em; box-shadow: 0 4px 18px rgba(255, 77, 141, 0.45); }');
+            s.push('.head__action { border-radius: 999px !important; background: rgba(255, 255, 255, 0.06) !important; transition: all 0.2s ease !important; }');
+            s.push('.head__action.focus, .head__action.hover { background: #ff4d8d !important; color: #ffffff !important; box-shadow: 0 6px 20px rgba(255, 77, 141, 0.5) !important; transform: scale(1.08) !important; }');
+
+            // Стильный плавающий сайдбар TOKYO+
+            s.push('.menu { margin: 4.8em 0 1em 0.9em !important; border-radius: 22px !important; background: rgba(18, 20, 29, 0.84) !important; backdrop-filter: blur(22px) !important; -webkit-backdrop-filter: blur(22px) !important; border: 1px solid rgba(255, 77, 141, 0.18) !important; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55) !important; padding: 0.75em 0.55em !important; }');
+            s.push('.menu__item { border-radius: 14px !important; margin-bottom: 0.28em !important; padding: 0.68em 0.9em !important; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 8px 24px rgba(255, 77, 141, 0.42) !important; transform: translateX(3px) !important; }');
+
+            // Заголовки рядов и карточки TOKYO+
+            s.push('.items-line__title { font-weight: 800 !important; font-size: 1.38em !important; color: #f8fafc !important; border-left: 4px solid #ff4d8d !important; padding-left: 0.55em !important; }');
+            s.push('.card__view, .card__img { border-radius: 16px !important; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5) !important; transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07) translateY(-4px) !important; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72), 0 0 0 2.5px #ff4d8d, 0 0 24px rgba(255, 77, 141, 0.48) !important; }');
+            s.push('.card.focus .card__view::after { border-color: #ff4d8d !important; border-radius: 16px !important; }');
+            s.push('.card__vote { border-radius: 999px !important; background: rgba(15, 16, 22, 0.86) !important; color: #ff8fab !important; border: 1px solid rgba(255, 77, 141, 0.6) !important; font-weight: 700 !important; padding: 0.18em 0.55em !important; }');
+            s.push('.card__type, .card__quality { border-radius: 999px !important; background: rgba(255, 77, 141, 0.88) !important; color: #ffffff !important; }');
+
+            // Страница фильма и модальные окна TOKYO+
+            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.09) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; padding: 0.72em 1.3em !important; font-weight: 600 !important; transition: all 0.2s ease !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 10px 28px rgba(255, 77, 141, 0.5) !important; transform: scale(1.05) !important; }');
+            s.push('.full-start-new__poster, .full-start__poster { border-radius: 20px !important; overflow: hidden !important; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75) !important; border: 1px solid rgba(255, 77, 141, 0.22) !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(17, 19, 28, 0.92) !important; backdrop-filter: blur(26px) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; border-radius: 22px !important; box-shadow: 0 24px 65px rgba(0, 0, 0, 0.72) !important; }');
+            s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 12px !important; margin-bottom: 0.25em !important; }');
+            s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; }');
+        } else if (skin === 'gold') {
+            // --- GOLD CINEMA (IMAX LUXURY) ---
+            s.push('body, .background { background: radial-gradient(circle at 50% 0%, #1c170d 0%, #09080a 52%, #050506 100%) !important; }');
+            s.push('.head { background: linear-gradient(180deg, rgba(8,8,10,0.92) 0%, transparent 100%) !important; border-bottom: 1px solid rgba(212, 175, 55, 0.18) !important; }');
+            s.push('.lampa-suite-brand-pill { background: linear-gradient(135deg, #d4af37, #f3d27a); color: #09080a; border-radius: 6px; letter-spacing: 0.14em; box-shadow: 0 4px 18px rgba(212, 175, 55, 0.35); }');
+            s.push('.head__action.focus, .head__action.hover { background: #d4af37 !important; color: #09080a !important; }');
+            s.push('.menu { background: rgba(12, 11, 10, 0.88) !important; border-right: 1px solid rgba(212, 175, 55, 0.18) !important; }');
+            s.push('.menu__item { border-radius: 10px !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #d4af37, #b88a1e) !important; color: #09080a !important; font-weight: 700 !important; }');
+            s.push('.items-line__title { color: #f5ebd6 !important; border-left: 3px solid #d4af37 !important; padding-left: 0.55em !important; }');
+            s.push('.card__view, .card__img { border-radius: 12px !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07) !important; box-shadow: 0 18px 42px rgba(0,0,0,0.8), 0 0 0 2px #d4af37, 0 0 26px rgba(212, 175, 55, 0.45) !important; }');
+            s.push('.card.focus .card__view::after { border-color: #d4af37 !important; border-radius: 12px !important; }');
+            s.push('.card__vote { background: rgba(12, 11, 10, 0.88) !important; color: #f3d27a !important; border: 1px solid #d4af37 !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus, .settings-param.focus, .selectbox-item.focus { background: linear-gradient(135deg, #d4af37, #b88a1e) !important; color: #09080a !important; font-weight: 700 !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: #100f0d !important; border: 1px solid rgba(212, 175, 55, 0.25) !important; border-radius: 16px !important; }');
+        } else if (skin === 'ps5') {
+            // --- CONSOLE OS (PS5 MEDIA STYLE) ---
+            s.push('body, .background { background: radial-gradient(circle at 20% 0%, #0b1c3d 0%, #070b14 55%, #04060b 100%) !important; }');
+            s.push('.head { background: transparent !important; padding: 0.9em 1.6em !important; }');
+            s.push('.lampa-suite-brand-pill { background: rgba(255,255,255,0.12); color: #ffffff; border: 1px solid rgba(255,255,255,0.28); backdrop-filter: blur(12px); }');
+            s.push('.head__action.focus, .head__action.hover { background: #ffffff !important; color: #003087 !important; box-shadow: 0 0 20px rgba(0, 112, 243, 0.65) !important; }');
+            s.push('.menu { background: rgba(8, 13, 26, 0.72) !important; backdrop-filter: blur(24px) !important; border-right: 1px solid rgba(255,255,255,0.1) !important; }');
+            s.push('.menu__item { border-radius: 999px !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: #ffffff !important; color: #003087 !important; box-shadow: 0 0 24px rgba(0, 112, 243, 0.55) !important; font-weight: 700 !important; }');
+            s.push('.card__view, .card__img { border-radius: 16px !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.08) !important; box-shadow: 0 20px 44px rgba(0,0,0,0.75), 0 0 0 3px #ffffff, 0 0 30px rgba(0, 112, 243, 0.7) !important; }');
+            s.push('.card.focus .card__view::after { border-color: #ffffff !important; border-radius: 16px !important; }');
+            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255,255,255,0.12) !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus, .settings-param.focus, .selectbox-item.focus { background: #ffffff !important; color: #003087 !important; box-shadow: 0 0 22px rgba(0, 112, 243, 0.6) !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(10, 16, 30, 0.9) !important; backdrop-filter: blur(26px) !important; border: 1px solid rgba(0, 112, 243, 0.35) !important; border-radius: 22px !important; }');
+        }
+
+        return s.join('\n');
+    }
+
+    function applySkinBranding() {
+        $('.lampa-suite-brand-pill').remove();
+        if (!getSetting('suite_mod_ui')) return;
+
+        var skin = getSetting('suite_full_skin');
+        if (!skin || skin === 'off') return;
+
+        var logoHost = $('.head__logo-icon').first();
+        if (!logoHost.length) return;
+
+        var label = 'TOKYO+';
+        if (skin === 'appletv') label = 'VISION TV';
+        else if (skin === 'netflix') label = 'CINEMA+';
+        else if (skin === 'cyber') label = 'NEON OS';
+        else if (skin === 'gold') label = 'GOLD CINEMA';
+        else if (skin === 'ps5') label = 'CONSOLE OS';
+
+        logoHost.append('<span class="lampa-suite-brand-pill">' + label + '</span>');
+    }
+
     function buildCss() {
         var css = [];
 
@@ -680,6 +859,12 @@
 
         if (!getSetting('suite_mod_ui')) {
             return css.join('\n');
+        }
+
+        // Полная оболочка (Full Skin) — применяется базовым слоем, поверх неё работают тонкие настройки
+        var fullSkin = getSetting('suite_full_skin');
+        if (fullSkin && fullSkin !== 'off') {
+            css.push(buildFullSkinCss(fullSkin));
         }
 
         var autoNight = !!getSetting('suite_auto_night') && isNightTime();
@@ -761,6 +946,11 @@
         }
         if (hideClock) {
             css.push('.head__time { display: none !important; }');
+        }
+
+        // Полная очистка нативного меню (оставляет только «Главная» + кнопки Lampa Suite)
+        if (getSetting('suite_clean_menu')) {
+            css.push('.menu .menu__list:first-child .menu__item:not([data-action="main"]):not(.lampa-suite-menu-item) { display: none !important; }');
         }
 
         // Редактор левого меню (скрытие стандартных пунктов)
@@ -879,6 +1069,7 @@
             document.head.appendChild(existing);
         }
         existing.textContent = buildCss();
+        applySkinBranding();
         applyDimmer();
         applyFpsCounter();
     }
@@ -2140,6 +2331,28 @@
         });
     }
 
+    function openSkinSwitcher() {
+        var current = getSetting('suite_full_skin');
+        Lampa.Select.show({
+            title: '🎨 Полная оболочка (Full Skin)',
+            items: [
+                { title: (current === 'tokyo' ? '✅ ' : '') + '🌸 TOKYO+ (Аниме и Дорамы)', subtitle: 'Графит + сакурово-розовый акцент и плавающее меню', val: 'tokyo' },
+                { title: (current === 'appletv' ? '✅ ' : '') + '🍎 Vision TV (Apple TV+ Glass)', subtitle: 'Плавающий стеклянный интерфейс и 3D-фокус', val: 'appletv' },
+                { title: (current === 'netflix' ? '✅ ' : '') + '🔴 Cinema+ (Netflix Dark)', subtitle: 'Глубокий угольный стиль с красными акцентами', val: 'netflix' },
+                { title: (current === 'cyber' ? '✅ ' : '') + '⚡ Neon OS (Киберпанк)', subtitle: 'Неоновые обводки, циан + фиолетовый', val: 'cyber' },
+                { title: (current === 'gold' ? '✅ ' : '') + '🏆 Gold Cinema (IMAX Luxury)', subtitle: 'Обсидиановый чёрный и тёплое золото', val: 'gold' },
+                { title: (current === 'ps5' ? '✅ ' : '') + '🎮 Console OS (PS5 Style)', subtitle: 'Воздушный стиль с бело-синим свечением', val: 'ps5' },
+                { title: (current === 'off' ? '✅ ' : '') + '📦 Стандартная Lampa', subtitle: 'Отключить полную переделку оболочки', val: 'off' }
+            ],
+            onSelect: function (sel) {
+                Lampa.Storage.set('suite_full_skin', sel.val);
+                applyStyles();
+                notify('🎨 Оболочка переключена: ' + sel.title.replace('✅ ', ''));
+            },
+            onBack: openQuickHub
+        });
+    }
+
     function openQuickHub() {
         var isOled = getSetting('suite_theme') === 'oled';
         var isZen = !!getSetting('suite_zen_mode');
@@ -2147,6 +2360,7 @@
         Lampa.Select.show({
             title: '⚡ Quick Hub — Lampa Suite v' + PLUGIN_VERSION,
             items: [
+                { title: '🎨 Сменить оболочку (Vision TV / Cinema+ / Neon OS)', subtitle: 'Полная переделка всего интерфейса', act: 'skin' },
                 { title: '🌟 Фильм дня', subtitle: 'Топовая рекомендация на сегодня', act: 'day' },
                 { title: '🎲 Кино-рулетка и Игры (Баттл, Тиндер, Слепой)', subtitle: 'Выбрать фильм на вечер', act: 'games' },
                 { title: '🎬 Подборки (Аниме, Дорамы, Катастрофы, Страны)', subtitle: 'Каталоги с сортировкой', act: 'cols' },
@@ -2158,7 +2372,8 @@
                 { title: '🏅 Статистика и Ачивки', subtitle: 'Ваш киноманский ранг', act: 'stats' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'day') openMovieOfTheDay();
+                if (sel.act === 'skin') openSkinSwitcher();
+                else if (sel.act === 'day') openMovieOfTheDay();
                 else if (sel.act === 'games') openGamesHub();
                 else if (sel.act === 'cols') openCollectionsMenu();
                 else if (sel.act === 'sleep') openSleepTimerMenu();
@@ -2183,6 +2398,47 @@
     // =========================================================================
     // МЕНЮ И ШАПКА LAMPA
     // =========================================================================
+    function openCollectionGroupDirect(groupTitle) {
+        var allCols = getCollections();
+        var filtered = allCols.filter(function (c) { return c.group === groupTitle; });
+        var subItems = filtered.map(function (col) {
+            return {
+                title: col.title,
+                subtitle: col.subtitle,
+                collection: col
+            };
+        });
+
+        function showDirect() {
+            Lampa.Select.show({
+                title: groupTitle,
+                items: subItems,
+                onSelect: function (selectedCol) {
+                    askSortAndOpenCollection(selectedCol.collection, showDirect);
+                },
+                onBack: function () {
+                    Lampa.Controller.toggle('menu');
+                }
+            });
+        }
+        showDirect();
+    }
+
+    function addMenuBtn(menuList, action, label, svgInner, handler) {
+        var item = $(
+            '<li class="menu__item selector lampa-suite-menu-item" data-action="' + action + '">' +
+                '<div class="menu__ico">' +
+                    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                        svgInner +
+                    '</svg>' +
+                '</div>' +
+                '<div class="menu__text">' + label + '</div>' +
+            '</li>'
+        );
+        item.on('hover:enter', handler);
+        menuList.append(item);
+    }
+
     function syncMenuAndHeader() {
         $('.menu .menu__item.lampa-suite-menu-item').remove();
         $('.head__actions .lampa-suite-head-btn').remove();
@@ -2191,54 +2447,64 @@
 
         if (menuList.length) {
             if (getSetting('suite_mod_collections')) {
-                var colItem = $(
-                    '<li class="menu__item selector lampa-suite-menu-item" data-action="lampa_suite_collections">' +
-                        '<div class="menu__ico">' +
-                            '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                                '<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect>' +
-                                '<rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>' +
-                            '</svg>' +
-                        '</div>' +
-                        '<div class="menu__text">Подборки</div>' +
-                    '</li>'
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_anime',
+                    'Аниме',
+                    '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M9 15c1.5 1.2 4.5 1.2 6 0"></path>',
+                    function () { openCollectionGroupDirect('🎌 Аниме'); }
                 );
-                colItem.on('hover:enter', openCollectionsMenu);
-                menuList.append(colItem);
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_dorama',
+                    'Дорамы',
+                    '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>',
+                    function () { openCollectionGroupDirect('🫰 Дорамы'); }
+                );
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_collections',
+                    'Подборки',
+                    '<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>',
+                    openCollectionsMenu
+                );
             }
 
             if (getSetting('suite_mod_games')) {
-                var gamesItem = $(
-                    '<li class="menu__item selector lampa-suite-menu-item" data-action="lampa_suite_games">' +
-                        '<div class="menu__ico">' +
-                            '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                                '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>' +
-                                '<circle cx="8" cy="8" r="1.5" fill="currentColor"></circle>' +
-                                '<circle cx="16" cy="8" r="1.5" fill="currentColor"></circle>' +
-                                '<circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>' +
-                                '<circle cx="8" cy="16" r="1.5" fill="currentColor"></circle>' +
-                                '<circle cx="16" cy="16" r="1.5" fill="currentColor"></circle>' +
-                            '</svg>' +
-                        '</div>' +
-                        '<div class="menu__text">Кино-рулетка</div>' +
-                    '</li>'
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_games',
+                    'Кино-рулетка',
+                    '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><circle cx="8" cy="8" r="1.5" fill="currentColor"></circle><circle cx="16" cy="8" r="1.5" fill="currentColor"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle><circle cx="8" cy="16" r="1.5" fill="currentColor"></circle><circle cx="16" cy="16" r="1.5" fill="currentColor"></circle>',
+                    openGamesHub
                 );
-                gamesItem.on('hover:enter', openGamesHub);
-                menuList.append(gamesItem);
             }
 
             if (getSetting('suite_mod_personal')) {
-                var foldersItem = $(
-                    '<li class="menu__item selector lampa-suite-menu-item" data-action="lampa_suite_folders">' +
-                        '<div class="menu__ico">' +
-                            '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                                '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>' +
-                            '</svg>' +
-                        '</div>' +
-                        '<div class="menu__text">Мои папки</div>' +
-                    '</li>'
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_folders',
+                    'Мои папки',
+                    '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>',
+                    openMyFoldersMenu
                 );
-                foldersItem.on('hover:enter', openMyFoldersMenu);
-                menuList.append(foldersItem);
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_calendar',
+                    'Календарь',
+                    '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+                    function () { openSeriesCalendar(false); }
+                );
+            }
+
+            if (getSetting('suite_mod_tools')) {
+                addMenuBtn(
+                    menuList,
+                    'lampa_suite_hub',
+                    'Quick Hub',
+                    '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>',
+                    openQuickHub
+                );
             }
         }
 
@@ -2336,6 +2602,33 @@
         });
 
         // --- НАСТРОЙКИ ИНТЕРФЕЙСА ---
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: {
+                name: 'suite_full_skin',
+                type: 'select',
+                values: {
+                    tokyo: '🌸 TOKYO+ (Аниме и Дорамы)',
+                    appletv: '🍎 Vision TV (Apple TV+ Glass)',
+                    netflix: '🔴 Cinema+ (Netflix Dark)',
+                    cyber: '⚡ Neon OS (Киберпанк)',
+                    gold: '🏆 Gold Cinema (IMAX Luxury)',
+                    ps5: '🎮 Console OS (PS5 Style)',
+                    off: 'Стандартная Lampa'
+                },
+                default: DEFAULTS.suite_full_skin
+            },
+            field: { name: '🎨 Полная оболочка (Full Skin)', description: 'Полностью переписывает внешний вид Lampa под новую ОС' },
+            onChange: applyStyles
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_clean_menu', type: 'trigger', default: DEFAULTS.suite_clean_menu },
+            field: { name: 'Чистое меню (только Главная + Lampa Suite)', description: 'Убирает все лишние нативные вкладки Lampa из левого меню' },
+            onChange: applyStyles
+        });
+
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
             param: {
