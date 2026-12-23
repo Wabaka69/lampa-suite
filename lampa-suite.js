@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.6.0';
+    var PLUGIN_VERSION = '2.7.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -28,6 +28,7 @@
         suite_full_skin: 'tokyo',
         suite_player_skin: 'tokyo',
         suite_clean_menu: true,
+        suite_rating_traffic: true,
         suite_theme: 'default',
         suite_accent: 'default',
         suite_custom_accent: '',
@@ -50,13 +51,18 @@
         suite_show_finish_time: true,
         suite_show_smart_badges: true,
         suite_show_logos: true,
-        suite_ambient_card: true,
+        suite_card_trailer: true,
         suite_antispoiler: false,
 
         // Модуль 5: Персональное
         suite_radar_on_start: true,
 
-        // Модуль 6: Инструменты
+        // Модуль 6: Инструменты и плеер
+        suite_player_clean_badges: true,
+        suite_player_pause_dim: true,
+        suite_night_audio: false,
+        suite_next_ep_countdown: true,
+        suite_screensaver: '0',
         suite_binge_limit: '0',
         suite_show_fps: false
     };
@@ -877,35 +883,35 @@
             s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(10, 12, 32, 0.92) !important; backdrop-filter: blur(26px) !important; border: 1px solid rgba(0, 245, 212, 0.32) !important; border-radius: 18px !important; }');
             s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; border-radius: 10px !important; }');
         } else if (skin === 'tokyo') {
-            // --- TOKYO+ (MODERN ANIME / DRAMA EDITORIAL) ---
-            s.push('body, .background { background: radial-gradient(circle at 82% 10%, rgba(255, 77, 141, 0.14) 0%, #0f1016 42%, #090a0f 100%) !important; }');
-            s.push('.background__one, .background__two { opacity: 0.38 !important; filter: saturate(120%) !important; }');
+            // --- TOKYO+ (ЛЕГКОВЕСНЫЙ, БЕЗ ТОРМОЗОВ НА HISENSE VIDAA) ---
+            s.push('body, .background { background: #0b0c12 !important; }');
+            s.push('.background__one, .background__two { opacity: 0.32 !important; }');
 
-            // Чистая верхняя шапка с сакуровым акцентом
-            s.push('.head { background: linear-gradient(180deg, rgba(15, 16, 22, 0.92) 0%, rgba(15, 16, 22, 0.62) 80%, transparent 100%) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; padding: 0.7em 1.4em !important; border-bottom: 1px solid rgba(255, 77, 141, 0.16) !important; }');
-            s.push('.lampa-suite-brand-pill { background: linear-gradient(135deg, #ff4d8d, #ff2e7a); color: #ffffff; border-radius: 999px; letter-spacing: 0.12em; box-shadow: 0 4px 18px rgba(255, 77, 141, 0.45); }');
-            s.push('.head__action { border-radius: 999px !important; background: rgba(255, 255, 255, 0.06) !important; transition: all 0.2s ease !important; }');
-            s.push('.head__action.focus, .head__action.hover { background: #ff4d8d !important; color: #ffffff !important; box-shadow: 0 6px 20px rgba(255, 77, 141, 0.5) !important; transform: scale(1.08) !important; }');
+            // Чистая быстрая верхняя шапка (без тяжёлого backdrop-filter)
+            s.push('.head { background: linear-gradient(180deg, rgba(11, 12, 18, 0.96) 0%, rgba(11, 12, 18, 0.72) 85%, transparent 100%) !important; padding: 0.65em 1.4em !important; border-bottom: 1px solid rgba(255, 77, 141, 0.16) !important; }');
+            s.push('.lampa-suite-brand-pill { background: linear-gradient(135deg, #ff4d8d, #ff2e7a); color: #ffffff; border-radius: 999px; letter-spacing: 0.12em; }');
+            s.push('.head__action { border-radius: 999px !important; background: rgba(255, 255, 255, 0.07) !important; }');
+            s.push('.head__action.focus, .head__action.hover { background: #ff4d8d !important; color: #ffffff !important; }');
 
-            // Стильный сайдбар TOKYO+ (без обрезания краёв)
-            s.push('.menu { margin: 0 !important; border-radius: 0 22px 22px 0 !important; background: rgba(16, 18, 26, 0.9) !important; backdrop-filter: blur(22px) !important; -webkit-backdrop-filter: blur(22px) !important; border-right: 1px solid rgba(255, 77, 141, 0.24) !important; box-shadow: 12px 0 38px rgba(0, 0, 0, 0.52) !important; padding: 0.7em 0.5em !important; }');
-            s.push('.menu__item { border-radius: 13px !important; margin: 0.22em 0 !important; padding: 0.65em 0.78em !important; transition: background 0.18s ease, box-shadow 0.18s ease !important; }');
-            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 6px 20px rgba(255, 77, 141, 0.42) !important; transform: none !important; }');
+            // Стильный сайдбар TOKYO+ (без обрезания и без лагов)
+            s.push('.menu { margin: 0 !important; border-radius: 0 20px 20px 0 !important; background: rgba(15, 17, 25, 0.96) !important; border-right: 1px solid rgba(255, 77, 141, 0.24) !important; padding: 0.65em 0.5em !important; }');
+            s.push('.menu__item { border-radius: 12px !important; margin: 0.2em 0 !important; padding: 0.62em 0.76em !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; transform: none !important; }');
 
-            // Заголовки рядов и карточки TOKYO+
-            s.push('.items-line__title { font-weight: 800 !important; font-size: 1.38em !important; color: #f8fafc !important; border-left: 4px solid #ff4d8d !important; padding-left: 0.55em !important; }');
-            s.push('.card__view, .card__img { border-radius: 16px !important; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5) !important; transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.24s ease !important; }');
-            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07) translateY(-4px) !important; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72), 0 0 0 2.5px #ff4d8d, 0 0 24px rgba(255, 77, 141, 0.48) !important; }');
-            s.push('.card.focus .card__view::after { border-color: #ff4d8d !important; border-radius: 16px !important; }');
-            s.push('.card__vote { border-radius: 999px !important; background: rgba(15, 16, 22, 0.86) !important; color: #ff8fab !important; border: 1px solid rgba(255, 77, 141, 0.6) !important; font-weight: 700 !important; padding: 0.18em 0.55em !important; }');
-            s.push('.card__type, .card__quality { border-radius: 999px !important; background: rgba(255, 77, 141, 0.88) !important; color: #ffffff !important; }');
+            // Заголовки рядов и карточки TOKYO+ (быстрые, без тяжёлых теней и анимаций)
+            s.push('.items-line__title { font-weight: 800 !important; font-size: 1.35em !important; color: #f8fafc !important; border-left: 4px solid #ff4d8d !important; padding-left: 0.55em !important; }');
+            s.push('.card__view, .card__img { border-radius: 14px !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.04) !important; box-shadow: 0 0 0 2.5px #ff4d8d !important; }');
+            s.push('.card.focus .card__view::after { border-color: #ff4d8d !important; border-radius: 14px !important; }');
+            s.push('.card__vote { border-radius: 999px !important; background: rgba(12, 14, 20, 0.9) !important; font-weight: 700 !important; padding: 0.16em 0.55em !important; }');
+            s.push('.card__type, .card__quality { border-radius: 999px !important; background: rgba(255, 77, 141, 0.9) !important; color: #ffffff !important; }');
 
-            // Страница фильма и модальные окна TOKYO+
-            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.09) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; padding: 0.72em 1.3em !important; font-weight: 600 !important; transition: all 0.2s ease !important; }');
-            s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 10px 28px rgba(255, 77, 141, 0.5) !important; transform: scale(1.05) !important; }');
-            s.push('.full-start-new__poster, .full-start__poster { border-radius: 20px !important; overflow: hidden !important; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75) !important; border: 1px solid rgba(255, 77, 141, 0.22) !important; }');
-            s.push('.settings__content, .selectbox__content, .modal__content { background: rgba(17, 19, 28, 0.92) !important; backdrop-filter: blur(26px) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; border-radius: 22px !important; box-shadow: 0 24px 65px rgba(0, 0, 0, 0.72) !important; }');
-            s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 12px !important; margin-bottom: 0.25em !important; }');
+            // Страница фильма и модальные окна TOKYO+ (ровный фон без шва, не режет бейджи постера)
+            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; padding: 0.68em 1.25em !important; font-weight: 600 !important; }');
+            s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; }');
+            s.push('.full-start-new__poster img, .full-start__poster img { border-radius: 16px !important; }');
+            s.push('.settings__content, .selectbox__content, .modal__content { background: #12141e !important; border: 1px solid rgba(255, 77, 141, 0.28) !important; border-radius: 20px !important; }');
+            s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 12px !important; margin-bottom: 0.22em !important; }');
             s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; }');
         } else if (skin === 'gold') {
             // --- GOLD CINEMA (IMAX LUXURY) ---
@@ -947,40 +953,39 @@
         if (!pskin || pskin === 'off') return '';
         var p = [];
 
-        // Общая переработка геометрии плеера: убираем тяжёлые серые градиенты и делаем плавающий док
-        p.push('.player-panel { background: transparent !important; padding-bottom: 1.4em !important; }');
-        p.push('.player-panel__body { margin: 0 2.2em !important; border-radius: 24px !important; padding: 1.1em 1.6em !important; box-sizing: border-box !important; }');
-        p.push('.player-info { background: linear-gradient(180deg, rgba(8, 10, 16, 0.88) 0%, rgba(8, 10, 16, 0.35) 70%, transparent 100%) !important; padding: 1.4em 2.4em 2.5em 2.4em !important; }');
-        p.push('.player-info__name { font-weight: 800 !important; letter-spacing: -0.015em !important; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8) !important; }');
-        p.push('.player-info__values > div { border-radius: 999px !important; font-size: 0.82em !important; padding: 0.25em 0.75em !important; backdrop-filter: blur(10px) !important; }');
+        // Компактный, быстрый плеер без backdrop-filter и без глюков статус-бара
+        p.push('.player-panel { background: transparent !important; padding-bottom: 0.9em !important; }');
+        p.push('.player-panel__body { margin: 0 2.5em !important; border-radius: 18px !important; padding: 0.65em 1.25em 0.85em 1.25em !important; box-sizing: border-box !important; }');
+        p.push('.player-panel__next-episode-name, .player-panel__next-episode-img { display: none !important; }');
+        p.push('.player-info { background: linear-gradient(180deg, rgba(8, 10, 16, 0.86) 0%, rgba(8, 10, 16, 0.3) 70%, transparent 100%) !important; padding: 1.1em 2.2em 1.8em 2.2em !important; }');
+        p.push('.player-info__name { font-weight: 800 !important; font-size: 1.55em !important; letter-spacing: -0.015em !important; }');
+        p.push('.player-info__values { display: flex !important; flex-wrap: wrap !important; gap: 0.35em !important; align-items: center !important; }');
+        p.push('.player-info__values > div { border-radius: 999px !important; font-size: 0.78em !important; padding: 0.2em 0.65em !important; margin: 0 !important; }');
+        p.push('.player-info__values > div:empty { display: none !important; }');
         p.push('.player-panel__left > div, .player-panel__right > div { background: transparent !important; border: none !important; box-shadow: none !important; }');
-        p.push('.player-panel .button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.09) !important; margin: 0 0.22em !important; transition: all 0.18s ease !important; }');
-        p.push('.player-panel__timeline { height: 7px !important; border-radius: 999px !important; background: rgba(255, 255, 255, 0.18) !important; overflow: visible !important; }');
-        p.push('.player-panel__peding { border-radius: 999px !important; background: rgba(255, 255, 255, 0.28) !important; }');
-        p.push('.player-panel__position { border-radius: 999px !important; position: relative !important; }');
-        p.push('.player-panel__position::after { content: "" !important; position: absolute !important; right: -7px !important; top: 50% !important; transform: translateY(-50%) !important; width: 15px !important; height: 15px !important; border-radius: 999px !important; background: #ffffff !important; }');
-        p.push('.player-video__subtitles-text { background: rgba(10, 12, 18, 0.68) !important; border-radius: 10px !important; padding: 0.22em 0.65em !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9) !important; }');
+        p.push('.player-panel .button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.09) !important; margin: 0 0.18em !important; }');
+        p.push('.player-panel__timeline { height: 6px !important; border-radius: 999px !important; background: rgba(255, 255, 255, 0.2) !important; overflow: hidden !important; margin: 0.55em 0 !important; }');
+        p.push('.player-panel__peding { border-radius: 999px !important; background: rgba(255, 255, 255, 0.3) !important; }');
+        p.push('.player-panel__position { border-radius: 999px !important; }');
+        p.push('.player-video__subtitles-text { background: rgba(10, 12, 18, 0.72) !important; border-radius: 8px !important; padding: 0.2em 0.6em !important; }');
 
         if (pskin === 'tokyo') {
-            p.push('.player-panel__body { background: rgba(15, 17, 26, 0.84) !important; backdrop-filter: blur(26px) saturate(160%) !important; -webkit-backdrop-filter: blur(26px) saturate(160%) !important; border: 1px solid rgba(255, 77, 141, 0.34) !important; box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72), 0 0 30px rgba(255, 77, 141, 0.14) !important; }');
-            p.push('.player-info__values > div { background: rgba(18, 20, 30, 0.76) !important; border: 1px solid rgba(255, 77, 141, 0.38) !important; color: #ffe4ee !important; }');
-            p.push('.player-panel__position, .player-panel__position > div { background: linear-gradient(90deg, #ff2e7a, #ff4d8d, #ff8fab) !important; box-shadow: 0 0 14px rgba(255, 77, 141, 0.65) !important; }');
-            p.push('.player-panel__position::after { border: 3px solid #ff4d8d !important; box-shadow: 0 0 14px rgba(255, 77, 141, 0.9) !important; }');
-            p.push('.player-panel .button.focus, .player-panel .button.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; box-shadow: 0 6px 22px rgba(255, 77, 141, 0.58) !important; transform: scale(1.1) !important; }');
+            p.push('.player-panel__body { background: rgba(14, 16, 24, 0.92) !important; border: 1px solid rgba(255, 77, 141, 0.36) !important; }');
+            p.push('.player-info__values > div { background: rgba(18, 20, 30, 0.88) !important; border: 1px solid rgba(255, 77, 141, 0.38) !important; color: #ffe4ee !important; }');
+            p.push('.player-panel__position, .player-panel__position > div { background: linear-gradient(90deg, #ff2e7a, #ff4d8d, #ff8fab) !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; }');
             p.push('.player-panel__playpause { border: 1.5px solid rgba(255, 77, 141, 0.45) !important; }');
             p.push('.player-panel__timenow { color: #ff8fab !important; font-weight: 700 !important; }');
         } else if (pskin === 'appletv') {
-            p.push('.player-panel__body { background: rgba(24, 28, 40, 0.66) !important; backdrop-filter: blur(30px) saturate(180%) !important; -webkit-backdrop-filter: blur(30px) saturate(180%) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55) !important; }');
-            p.push('.player-info__values > div { background: rgba(255, 255, 255, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; }');
+            p.push('.player-panel__body { background: rgba(22, 26, 38, 0.9) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; }');
+            p.push('.player-info__values > div { background: rgba(255, 255, 255, 0.15) !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; }');
             p.push('.player-panel__position, .player-panel__position > div { background: #ffffff !important; }');
-            p.push('.player-panel__position::after { box-shadow: 0 0 12px rgba(255, 255, 255, 0.85) !important; }');
-            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #ffffff !important; color: #000000 !important; transform: scale(1.1) !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #ffffff !important; color: #000000 !important; }');
         } else if (pskin === 'netflix') {
-            p.push('.player-panel__body { background: rgba(10, 10, 12, 0.88) !important; border: 1px solid rgba(229, 9, 20, 0.35) !important; border-radius: 14px !important; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85) !important; }');
-            p.push('.player-info__values > div { background: rgba(229, 9, 20, 0.22) !important; border: 1px solid rgba(229, 9, 20, 0.5) !important; }');
-            p.push('.player-panel__position, .player-panel__position > div { background: #e50914 !important; box-shadow: 0 0 12px rgba(229, 9, 20, 0.7) !important; }');
-            p.push('.player-panel__position::after { background: #e50914 !important; border: 2px solid #ffffff !important; box-shadow: 0 0 14px rgba(229, 9, 20, 0.9) !important; }');
-            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #e50914 !important; color: #ffffff !important; box-shadow: 0 6px 22px rgba(229, 9, 20, 0.65) !important; transform: scale(1.1) !important; }');
+            p.push('.player-panel__body { background: rgba(10, 10, 12, 0.94) !important; border: 1px solid rgba(229, 9, 20, 0.38) !important; border-radius: 12px !important; }');
+            p.push('.player-info__values > div { background: rgba(229, 9, 20, 0.25) !important; border: 1px solid rgba(229, 9, 20, 0.5) !important; }');
+            p.push('.player-panel__position, .player-panel__position > div { background: #e50914 !important; }');
+            p.push('.player-panel .button.focus, .player-panel .button.hover { background: #e50914 !important; color: #ffffff !important; }');
         }
 
         return p.join('\n');
@@ -1026,6 +1031,17 @@
         css.push('.lampa-suite-more-label { font-size: 1.15em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; }');
         css.push('.lampa-suite-more-sub { font-size: 0.78em; opacity: 0.72; color: #ffffff; line-height: 1.25; }');
         css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle, .lampa-suite-more-card.hover .lampa-suite-more-circle { background: #ff4d8d !important; border-color: #ffffff !important; }');
+        css.push('.lampa-rate-gold { color: #fbbf24 !important; border-color: #f59e0b !important; }');
+        css.push('.lampa-rate-green { color: #34d399 !important; border-color: #10b981 !important; }');
+        css.push('.lampa-rate-yellow { color: #facc15 !important; border-color: #eab308 !important; }');
+        css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
+        css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); pointer-events: none; z-index: 4; display: none; }');
+        css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
+        css.push('#lampa-suite-screensaver { position: fixed; inset: 0; background: #000; z-index: 999999; display: none; background-size: cover; background-position: center; }');
+        css.push('.lampa-ss-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.82) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 3em 4em; }');
+        css.push('.lampa-ss-clock { font-size: 5.5em; font-weight: 800; color: #fff; letter-spacing: -0.03em; line-height: 1; }');
+        css.push('.lampa-ss-title { font-size: 1.8em; font-weight: 600; color: #ff8fab; margin-top: 0.35em; }');
+        css.push('.lampa-ss-hint { font-size: 0.9em; opacity: 0.6; color: #fff; margin-top: 0.6em; }');
 
         // Антиспойлер для сериалов
         if (getSetting('suite_mod_card_info') && getSetting('suite_antispoiler')) {
@@ -1469,6 +1485,9 @@
         });
 
         var items = [
+            { title: '✨ Потому что вы смотрели... (Персонально)', subtitle: 'Умная лента по вашей истории просмотров', special: 'because' },
+            { title: '🌸 Сезонный трекер Аниме (Зима / Весна / Лето / Осень)', subtitle: 'Выбор аниме по конкретному сезону и году', special: 'anime_season' },
+            { title: '🗓️ Календарь кинопремьер (с обратным отсчётом)', subtitle: 'Громкие релизы ближайших 30 дней', special: 'premieres' },
             { title: '🎭 Подбор по настроению (Mood Picker)', subtitle: 'Живые сценарии на вечер', special: 'mood' },
             { title: '🛠️ Конструктор своей подборки', subtitle: 'Страна + Жанр + Рейтинг + Сортировка', special: 'builder' },
             { title: '📂 Мои папки', subtitle: 'С друзьями, На выходные, Пересмотреть, Жду', special: 'folders' },
@@ -1487,6 +1506,18 @@
             title: 'Подборки (Lampa Suite)',
             items: items,
             onSelect: function (selected) {
+                if (selected.special === 'because') {
+                    openBecauseYouWatched();
+                    return;
+                }
+                if (selected.special === 'anime_season') {
+                    openAnimeSeasonTracker();
+                    return;
+                }
+                if (selected.special === 'premieres') {
+                    openPremiereCalendar();
+                    return;
+                }
                 if (selected.special === 'mood') {
                     openMoodPicker();
                     return;
@@ -2260,6 +2291,47 @@
         });
     }
 
+    function openMovieTrailer(movie) {
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        notify('🎬 Ищем трейлер...');
+        fetchTmdb(
+            (isTv ? 'tv/' : 'movie/') + movie.id + '/videos?include_video_language=ru,en',
+            null,
+            function (data) {
+                var list = (data && data.results) ? data.results : [];
+                var yt = list.filter(function (v) { return v.site === 'YouTube' && v.key; });
+                if (!yt.length) {
+                    notify('Трейлер не найден в TMDB');
+                    return;
+                }
+                var picked = null;
+                for (var i = 0; i < yt.length; i++) {
+                    if (yt[i].type === 'Trailer' && yt[i].iso_639_1 === 'ru') { picked = yt[i]; break; }
+                }
+                if (!picked) {
+                    for (var j = 0; j < yt.length; j++) {
+                        if (yt[j].type === 'Trailer') { picked = yt[j]; break; }
+                    }
+                }
+                if (!picked) picked = yt[0];
+
+                var ytUrl = 'https://www.youtube.com/watch?v=' + picked.key;
+                if (Lampa.Player && Lampa.Player.play) {
+                    Lampa.Player.play({
+                        url: ytUrl,
+                        title: 'Трейлер: ' + (movie.title || movie.name || ''),
+                        youtube: true
+                    });
+                } else {
+                    window.open(ytUrl, '_blank');
+                }
+            },
+            function () {
+                notify('Ошибка загрузки трейлера');
+            }
+        );
+    }
+
     function initCardEnhancer() {
         Lampa.Listener.follow('full', function (e) {
             if (e.type !== 'complite' && e.type !== 'complete') return;
@@ -2276,26 +2348,38 @@
             // Логотип вместо текстового заголовка
             loadCardLogo(movie, render);
 
-            // Ambient-подсветка карточки
-            if (getSetting('suite_ambient_card')) {
-                render.find('.full-start-new__body, .full-start__body').addClass('lampa-suite-ambient');
-            }
-
-            // Кнопка Lampa Suite в карточке фильма
+            // Кнопки Трейлер и Lampa Suite в карточке фильма
             var btnContainer = render.find('.full-start-new__buttons, .full-start__buttons').first();
-            if (btnContainer.length && !btnContainer.find('.lampa-suite-card-btn').length) {
-                var suiteBtn = $(
-                    '<div class="full-start__button selector lampa-suite-card-btn">' +
-                        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                            '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>' +
-                        '</svg>' +
-                        '<span>Suite</span>' +
-                    '</div>'
-                );
-                suiteBtn.on('hover:enter', function () {
-                    openCardSuiteMenu(movie, render);
-                });
-                btnContainer.append(suiteBtn);
+            if (btnContainer.length) {
+                if (getSetting('suite_card_trailer') && !btnContainer.find('.lampa-suite-trailer-btn').length) {
+                    var trBtn = $(
+                        '<div class="full-start__button selector lampa-suite-trailer-btn">' +
+                            '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<polygon points="5 3 19 12 5 21 5 3"></polygon>' +
+                            '</svg>' +
+                            '<span>Трейлер</span>' +
+                        '</div>'
+                    );
+                    trBtn.on('hover:enter', function () {
+                        openMovieTrailer(movie);
+                    });
+                    btnContainer.append(trBtn);
+                }
+
+                if (!btnContainer.find('.lampa-suite-card-btn').length) {
+                    var suiteBtn = $(
+                        '<div class="full-start__button selector lampa-suite-card-btn">' +
+                            '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>' +
+                            '</svg>' +
+                            '<span>Suite</span>' +
+                        '</div>'
+                    );
+                    suiteBtn.on('hover:enter', function () {
+                        openCardSuiteMenu(movie, render);
+                    });
+                    btnContainer.append(suiteBtn);
+                }
             }
         });
     }
@@ -3651,6 +3735,55 @@
             onChange: applyFpsCounter
         });
 
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_rating_traffic', type: 'trigger', default: DEFAULTS.suite_rating_traffic },
+            field: { name: 'Рейтинг-светофор на постерах', description: 'Золотой (8+), зелёный (7+), жёлтый (6+), красный (<6)' },
+            onChange: colorizeAllRatings
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_card_trailer', type: 'trigger', default: DEFAULTS.suite_card_trailer },
+            field: { name: 'Карточка: кнопка «Трейлер»', description: 'Быстрый запуск официального трейлера из TMDB' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_player_clean_badges', type: 'trigger', default: DEFAULTS.suite_player_clean_badges },
+            field: { name: 'Плеер: умная очистка тех-бейджей', description: 'Сворачивает длинные строки качества в чистые теги 4K / HDR / DV' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_player_pause_dim', type: 'trigger', default: DEFAULTS.suite_player_pause_dim },
+            field: { name: 'Плеер: мягкое затемнение при паузе', description: 'Кинематографично затемняет кадр при постановке на паузу' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_night_audio', type: 'trigger', default: DEFAULTS.suite_night_audio },
+            field: { name: 'Плеер: ночной компрессор звука', description: 'Выравнивает тихие диалоги и громкие взрывы ночью' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_next_ep_countdown', type: 'trigger', default: DEFAULTS.suite_next_ep_countdown },
+            field: { name: 'Плеер: «Следующая серия через 5 сек»', description: 'Показывает обратный отсчёт в конце серии' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: {
+                name: 'suite_screensaver',
+                type: 'select',
+                values: { '0': 'Выключен', '3': 'Через 3 минуты', '5': 'Через 5 минут', '10': 'Через 10 минут' },
+                default: DEFAULTS.suite_screensaver
+            },
+            field: { name: '4K-Скринсейвер при простое', description: 'Слайд-шоу из 4K-фонов и крупные часы, когда пульт не трогают' },
+            onChange: resetScreensaverIdle
+        });
+
         // --- КНОПКИ ДЕЙСТВИЙ ---
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
@@ -3691,6 +3824,349 @@
         });
     }
 
+    // =========================================================================
+    // КИЛЛЕР-ФИЧИ v2.7: СЕЗОННЫЙ ТРЕКЕР АНИМЕ, ПЕРСОНАЛЬНОЕ, ПРЕМЬЕРЫ, СВЕТОФОР, СКРИНСЕЙВЕР И ПЛЕЕР PRO
+    // =========================================================================
+    function openAnimeSeasonTracker() {
+        var yrNow = getCurrentYear();
+        var years = [yrNow, yrNow - 1, yrNow - 2, yrNow - 3];
+        var seasons = [
+            { title: '❄️ Зима (Январь – Март)', from: '-01-01', to: '-03-31' },
+            { title: '🌸 Весна (Апрель – Июнь)', from: '-04-01', to: '-06-30' },
+            { title: '☀️ Лето (Июль – Сентябрь)', from: '-07-01', to: '-09-30' },
+            { title: '🍂 Осень (Октябрь – Декабрь)', from: '-10-01', to: '-12-31' }
+        ];
+
+        var yItems = years.map(function (y) {
+            return { title: '📅 ' + y + ' год', year: y };
+        });
+
+        Lampa.Select.show({
+            title: '🌸 Сезонный трекер Аниме — Год',
+            items: yItems,
+            onSelect: function (ys) {
+                var sItems = seasons.map(function (s) {
+                    return { title: s.title + ' ' + ys.year, from: ys.year + s.from, to: ys.year + s.to };
+                });
+                Lampa.Select.show({
+                    title: '🌸 Аниме ' + ys.year + ' — Сезон',
+                    items: sItems,
+                    onSelect: function (ss) {
+                        var url = 'discover/tv?with_genres=16&with_origin_country=JP&first_air_date.gte=' + ss.from + '&first_air_date.lte=' + ss.to + '&sort_by=popularity.desc';
+                        openCollectionWithSort({ title: ss.title, media: 'tv', url: url }, 'default');
+                    },
+                    onBack: openAnimeSeasonTracker
+                });
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('content');
+            }
+        });
+    }
+
+    function openBecauseYouWatched() {
+        var fav = Lampa.Storage.get('favorite', {});
+        var cards = (fav && fav.card) ? fav.card : [];
+        var histIds = (fav && fav.history) ? fav.history : [];
+        var picked = null;
+
+        if (histIds.length && cards.length) {
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].id === histIds[0]) { picked = cards[i]; break; }
+            }
+        }
+        if (!picked && cards.length) picked = cards[0];
+
+        if (!picked) {
+            notify('Посмотрите или добавьте в Избранное хотя бы 1 фильм/аниме');
+            return;
+        }
+        var sim = buildTypeLockedSimilar(picked);
+        Lampa.Activity.push({
+            url: sim.url,
+            title: '✨ Потому что вы смотрели: ' + (picked.title || picked.name || ''),
+            component: 'category_full',
+            source: 'tmdb',
+            card_type: true,
+            page: 1
+        });
+    }
+
+    function openPremiereCalendar() {
+        notify('🗓️ Загружаем премьеры ближайших 30 дней...');
+        var today = getTodayIso();
+        var dFuture = new Date(Date.now() + 30 * 86400000);
+        var m = dFuture.getMonth() + 1;
+        var day = dFuture.getDate();
+        var futureIso = dFuture.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+
+        fetchTmdb(
+            'discover/movie?primary_release_date.gte=' + today + '&primary_release_date.lte=' + futureIso + '&sort_by=popularity.desc',
+            1,
+            function (data) {
+                var list = (data && data.results) ? data.results.slice(0, 15) : [];
+                if (!list.length) {
+                    notify('Ближайших премьер не найдено');
+                    return;
+                }
+                var nowMs = new Date(today).getTime();
+                var items = list.map(function (mv) {
+                    var rd = mv.release_date || today;
+                    var diffDays = Math.round((new Date(rd).getTime() - nowMs) / 86400000);
+                    var badge = diffDays <= 0 ? '🔥 СЕГОДНЯ' : (diffDays === 1 ? '⏳ Завтра' : '🗓️ Через ' + diffDays + ' дн.');
+                    return {
+                        title: badge + ' — ' + (mv.title || mv.original_title),
+                        subtitle: rd + (mv.overview ? ' • ' + mv.overview.slice(0, 80) : ''),
+                        movie: mv
+                    };
+                });
+                Lampa.Select.show({
+                    title: '🗓️ Календарь кинопремьер (30 дней)',
+                    items: items,
+                    onSelect: function (sel) {
+                        openCardDirectly(sel.movie, 'movie');
+                    },
+                    onBack: function () {
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            },
+            function () {
+                notify('Ошибка загрузки премьер');
+            }
+        );
+    }
+
+    // --- РЕЙТИНГ-СВЕТОФОР НА ПОСТЕРАХ ---
+    var ratingTimer = null;
+    function colorizeAllRatings() {
+        var enabled = !!getSetting('suite_rating_traffic');
+        var nodes = document.querySelectorAll('.card__vote');
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            el.classList.remove('lampa-rate-gold', 'lampa-rate-green', 'lampa-rate-yellow', 'lampa-rate-red');
+            if (!enabled) continue;
+            var val = parseFloat((el.textContent || '').replace(',', '.'));
+            if (isNaN(val) || val <= 0) continue;
+            if (val >= 8.0) el.classList.add('lampa-rate-gold');
+            else if (val >= 7.0) el.classList.add('lampa-rate-green');
+            else if (val >= 6.0) el.classList.add('lampa-rate-yellow');
+            else el.classList.add('lampa-rate-red');
+        }
+    }
+
+    function initRatingTrafficLight() {
+        if (!window.MutationObserver) return;
+        var obs = new MutationObserver(function () {
+            if (!getSetting('suite_rating_traffic')) return;
+            if (ratingTimer) clearTimeout(ratingTimer);
+            ratingTimer = setTimeout(colorizeAllRatings, 220);
+        });
+        obs.observe(document.body, { childList: true, subtree: true });
+        setTimeout(colorizeAllRatings, 1000);
+    }
+
+    // --- ПЛЕЕР PRO: ОЧИСТКА ТЕХ-БЕЙДЖЕЙ, ЗАТЕМНЕНИЕ ПАУЗЫ, НОЧНОЙ ЗВУК, ОБРАТНЫЙ ОТСЧЁТ ---
+    var pauseDimEl = null;
+    var nextToastEl = null;
+    var nextEpCanceled = false;
+    var audioCtxRef = null;
+
+    function cleanPlayerTechBadges() {
+        if (!getSetting('suite_player_clean_badges')) return;
+        var container = document.querySelector('.player-info__values');
+        if (!container) return;
+        var children = container.children;
+        var tags = [];
+        var rawAll = '';
+
+        for (var i = 0; i < children.length; i++) {
+            var txt = (children[i].textContent || '').trim();
+            if (!txt) {
+                children[i].style.display = 'none';
+                continue;
+            }
+            rawAll += ' ' + txt;
+        }
+
+        if (/3840|3832|2160|4K/i.test(rawAll)) tags.push('4K');
+        else if (/1920|1080/i.test(rawAll)) tags.push('1080p');
+        else if (/1280|720/i.test(rawAll)) tags.push('720p');
+
+        if (/DV|Dolby\s*Vision/i.test(rawAll)) tags.push('Dolby Vision');
+        if (/HDR/i.test(rawAll)) tags.push('HDR');
+        if (/60\s*fps/i.test(rawAll)) tags.push('60 FPS');
+
+        if (tags.length) {
+            for (var k = 0; k < children.length; k++) {
+                if (k < tags.length) {
+                    children[k].textContent = tags[k];
+                    children[k].style.display = '';
+                } else {
+                    children[k].textContent = '';
+                    children[k].style.display = 'none';
+                }
+            }
+        }
+    }
+
+    function attachNightAudio(video) {
+        if (!getSetting('suite_night_audio') || !video || video._lampaSuiteAudioBound) return;
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (!audioCtxRef) audioCtxRef = new AC();
+            var src = audioCtxRef.createMediaElementSource(video);
+            var comp = audioCtxRef.createDynamicsCompressor();
+            comp.threshold.value = -28;
+            comp.knee.value = 30;
+            comp.ratio.value = 10;
+            comp.attack.value = 0.005;
+            comp.release.value = 0.2;
+            src.connect(comp);
+            comp.connect(audioCtxRef.destination);
+            video._lampaSuiteAudioBound = true;
+        } catch (err) {
+            // Кросс-доменные потоки могут не поддерживать Web Audio — безопасно игнорируем
+        }
+    }
+
+    function initPlayerProFeatures() {
+        if (!pauseDimEl) {
+            pauseDimEl = document.createElement('div');
+            pauseDimEl.id = 'lampa-suite-pause-dim';
+            document.body.appendChild(pauseDimEl);
+        }
+        if (!nextToastEl) {
+            nextToastEl = document.createElement('div');
+            nextToastEl.id = 'lampa-suite-next-toast';
+            nextToastEl.addEventListener('click', function () {
+                nextEpCanceled = true;
+                nextToastEl.style.display = 'none';
+            });
+            document.body.appendChild(nextToastEl);
+        }
+
+        if (!Lampa.Player || !Lampa.Player.listener) return;
+
+        Lampa.Player.listener.follow('start', function () {
+            nextEpCanceled = false;
+            if (pauseDimEl) pauseDimEl.style.display = 'none';
+            if (nextToastEl) nextToastEl.style.display = 'none';
+
+            setTimeout(cleanPlayerTechBadges, 400);
+            setTimeout(cleanPlayerTechBadges, 1500);
+
+            setTimeout(function () {
+                var video = document.querySelector('video');
+                if (!video || video._lampaSuiteBound) return;
+                video._lampaSuiteBound = true;
+
+                attachNightAudio(video);
+
+                video.addEventListener('pause', function () {
+                    if (getSetting('suite_player_pause_dim') && pauseDimEl) {
+                        pauseDimEl.style.display = 'block';
+                    }
+                });
+
+                video.addEventListener('play', function () {
+                    if (pauseDimEl) pauseDimEl.style.display = 'none';
+                });
+
+                video.addEventListener('timeupdate', function () {
+                    if (!getSetting('suite_next_ep_countdown') || nextEpCanceled) return;
+                    if (!video.duration || video.duration < 120) return;
+                    var left = Math.ceil(video.duration - video.currentTime);
+                    if (left <= 8 && left >= 1) {
+                        var hasNext = !!document.querySelector('.player-panel__next');
+                        if (hasNext && nextToastEl) {
+                            nextToastEl.textContent = '⏭ Следующая серия через ' + left + ' сек... (нажмите для отмены)';
+                            nextToastEl.style.display = 'block';
+                        }
+                    } else if (nextToastEl && nextToastEl.style.display === 'block') {
+                        nextToastEl.style.display = 'none';
+                    }
+                });
+            }, 600);
+        });
+
+        Lampa.Player.listener.follow('destroy', function () {
+            if (pauseDimEl) pauseDimEl.style.display = 'none';
+            if (nextToastEl) nextToastEl.style.display = 'none';
+        });
+    }
+
+    // --- 4K-СКРИНСЕЙВЕР ПРИ ПРОСТОЕ ---
+    var ssIdleTimer = null;
+    var ssRotateTimer = null;
+    var ssSlides = [];
+    var ssIndex = 0;
+    var ssEl = null;
+
+    function hideScreensaver() {
+        if (ssEl) ssEl.style.display = 'none';
+        if (ssRotateTimer) { clearInterval(ssRotateTimer); ssRotateTimer = null; }
+    }
+
+    function showScreensaverSlide() {
+        if (!ssEl || !ssSlides.length) return;
+        var item = ssSlides[ssIndex % ssSlides.length];
+        ssIndex++;
+        var imgUrl = Lampa.TMDB.image('t/p/original' + item.backdrop_path);
+        var now = new Date();
+        var hh = (now.getHours() < 10 ? '0' : '') + now.getHours();
+        var mm = (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+
+        ssEl.style.backgroundImage = 'url("' + imgUrl + '")';
+        ssEl.querySelector('.lampa-ss-clock').textContent = hh + ':' + mm;
+        ssEl.querySelector('.lampa-ss-title').textContent = item.title || item.name || '';
+        ssEl.style.display = 'block';
+    }
+
+    function startScreensaver() {
+        // Не запускать во время воспроизведения видео
+        var v = document.querySelector('video');
+        if (v && !v.paused) {
+            resetScreensaverIdle();
+            return;
+        }
+        if (!ssEl) {
+            ssEl = document.createElement('div');
+            ssEl.id = 'lampa-suite-screensaver';
+            ssEl.innerHTML = '<div class="lampa-ss-overlay"><div class="lampa-ss-clock">00:00</div><div class="lampa-ss-title"></div><div class="lampa-ss-hint">Нажмите любую кнопку пульта, чтобы вернуться</div></div>';
+            document.body.appendChild(ssEl);
+        }
+        if (ssSlides.length) {
+            showScreensaverSlide();
+            ssRotateTimer = setInterval(showScreensaverSlide, 12000);
+            return;
+        }
+        fetchTmdb('trending/all/week', 1, function (data) {
+            var res = (data && data.results) ? data.results : [];
+            ssSlides = res.filter(function (x) { return !!x.backdrop_path; }).slice(0, 12);
+            if (ssSlides.length) {
+                showScreensaverSlide();
+                ssRotateTimer = setInterval(showScreensaverSlide, 12000);
+            }
+        });
+    }
+
+    function resetScreensaverIdle() {
+        hideScreensaver();
+        if (ssIdleTimer) { clearTimeout(ssIdleTimer); ssIdleTimer = null; }
+        var mins = parseInt(getSetting('suite_screensaver'), 10) || 0;
+        if (mins <= 0) return;
+        ssIdleTimer = setTimeout(startScreensaver, mins * 60000);
+    }
+
+    function initScreensaver() {
+        ['keydown', 'mousemove', 'click', 'touchstart'].forEach(function (evt) {
+            window.addEventListener(evt, resetScreensaverIdle, true);
+        });
+        resetScreensaverIdle();
+    }
+
     function startPlugin() {
         if (window[PLUGIN_ID + '_loaded']) return;
         window[PLUGIN_ID + '_loaded'] = true;
@@ -3701,6 +4177,9 @@
         applyStyles();
         initCardEnhancer();
         initBingeGuard();
+        initPlayerProFeatures();
+        initRatingTrafficLight();
+        initScreensaver();
         syncMenuAndHeader();
 
         // Радар новинок при запуске (через 6 секунд после старта, чтобы не тормозить загрузку)
