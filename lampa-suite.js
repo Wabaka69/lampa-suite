@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.3.0';
+    var PLUGIN_VERSION = '2.4.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -975,6 +975,13 @@
         css.push('.lampa-suite-sleep-active svg { color: #f59e0b !important; }');
         css.push('.lampa-suite-logo-img { max-height: 4.5em; max-width: 18em; object-fit: contain; display: block; margin-bottom: 0.4em; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }');
         css.push('.lampa-suite-ambient { background: radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.22), transparent 55%), radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.18), transparent 55%) !important; }');
+        css.push('.lampa-suite-more-card .card__view { background: linear-gradient(145deg, rgba(255, 77, 141, 0.16), rgba(20, 22, 34, 0.92)) !important; border: 1.5px solid rgba(255, 255, 255, 0.16) !important; display: flex !important; align-items: center !important; justify-content: center !important; }');
+        css.push('.lampa-suite-more-card .card__img, .lampa-suite-more-card .card__vote, .lampa-suite-more-card .card__type, .lampa-suite-more-card .card__age, .lampa-suite-more-card .card__quality { display: none !important; }');
+        css.push('.lampa-suite-more-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1em; gap: 0.65em; z-index: 2; }');
+        css.push('.lampa-suite-more-circle { width: 3.4em; height: 3.4em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.28); }');
+        css.push('.lampa-suite-more-label { font-size: 1.15em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; }');
+        css.push('.lampa-suite-more-sub { font-size: 0.78em; opacity: 0.72; color: #ffffff; line-height: 1.25; }');
+        css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle, .lampa-suite-more-card.hover .lampa-suite-more-circle { background: #ff4d8d !important; border-color: #ffffff !important; }');
 
         // Антиспойлер для сериалов
         if (getSetting('suite_mod_card_info') && getSetting('suite_antispoiler')) {
@@ -1884,7 +1891,87 @@
         );
     }
 
+    function detectMovieCategory(movie) {
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        var genreIds = [];
+        if (Array.isArray(movie.genres)) {
+            movie.genres.forEach(function (g) { if (g && g.id) genreIds.push(g.id); });
+        } else if (Array.isArray(movie.genre_ids)) {
+            genreIds = movie.genre_ids.slice();
+        }
+
+        var countries = [];
+        if (Array.isArray(movie.origin_country)) {
+            countries = movie.origin_country.slice();
+        } else if (Array.isArray(movie.production_countries)) {
+            movie.production_countries.forEach(function (c) { if (c && c.iso_3166_1) countries.push(c.iso_3166_1); });
+        }
+
+        var origLang = (movie.original_language || '').toLowerCase();
+        var hasAnim = genreIds.indexOf(16) !== -1;
+        var isJP = countries.indexOf('JP') !== -1 || origLang === 'ja';
+        var isAsianDramaCountry = countries.indexOf('KR') !== -1 || countries.indexOf('CN') !== -1 || countries.indexOf('TW') !== -1 || origLang === 'ko' || origLang === 'zh';
+
+        var isAnime = hasAnim && isJP;
+        var isDorama = isTv && !hasAnim && (isAsianDramaCountry || isJP);
+
+        var subGenres = genreIds.filter(function (id) { return id !== 16; }).slice(0, 2);
+
+        return {
+            isTv: isTv,
+            isAnime: isAnime,
+            isDorama: isDorama,
+            hasAnim: hasAnim,
+            countries: countries,
+            origLang: origLang,
+            subGenres: subGenres
+        };
+    }
+
+    function buildTypeLockedSimilar(movie) {
+        var info = detectMovieCategory(movie);
+        var media = info.isTv ? 'tv' : 'movie';
+        var params = ['sort_by=popularity.desc'];
+        var label = 'Похожие фильмы';
+
+        if (info.isAnime) {
+            label = 'Похожее аниме';
+            params.push('with_origin_country=JP');
+            params.push('with_genres=' + (info.subGenres.length ? '16,' + info.subGenres.join('|') : '16'));
+            params.push('vote_count.gte=25');
+        } else if (info.isDorama) {
+            label = 'Похожие дорамы';
+            var dCountry = 'KR';
+            if (info.countries.indexOf('CN') !== -1 || info.origLang === 'zh') dCountry = 'CN';
+            else if (info.countries.indexOf('JP') !== -1 || info.origLang === 'ja') dCountry = 'JP';
+            params.push('with_origin_country=' + dCountry);
+            params.push('without_genres=16');
+            if (info.subGenres.length) params.push('with_genres=' + info.subGenres.join('|'));
+            params.push('vote_count.gte=15');
+        } else if (info.isTv) {
+            label = 'Похожие сериалы';
+            if (!info.hasAnim) params.push('without_genres=16');
+            else params.push('with_genres=16');
+            if (info.subGenres.length) params.push('with_genres=' + info.subGenres.join('|'));
+            params.push('vote_count.gte=50');
+        } else {
+            label = 'Похожие фильмы';
+            if (!info.hasAnim) params.push('without_genres=16');
+            else params.push('with_genres=16');
+            if (info.subGenres.length) params.push('with_genres=' + info.subGenres.join('|'));
+            params.push('vote_count.gte=100');
+        }
+
+        return {
+            title: label + ': ' + (movie.title || movie.name || ''),
+            subtitle: label + ' по жанрам и типу',
+            url: 'discover/' + media + '?' + params.join('&')
+        };
+    }
+
     function openMovieCompass(movie, isTv) {
+        var realIsTv = !!(movie.first_air_date || movie.number_of_seasons || isTv);
+        var sim = buildTypeLockedSimilar(movie);
         var items = [];
         if (movie.belongs_to_collection && movie.belongs_to_collection.id) {
             items.push({
@@ -1894,8 +1981,8 @@
             });
         }
         items.push({
-            title: '🎯 Похожие по-настоящему (Рекомендации)',
-            subtitle: 'Умный список рекомендаций TMDB',
+            title: '🎯 ' + sim.subtitle,
+            subtitle: 'Строго в той же категории (Аниме / Дорама / Сериал / Фильм)',
             act: 'recs'
         });
         items.push({
@@ -1912,8 +1999,8 @@
                     openFranchiseCollection(movie.belongs_to_collection.id, movie.belongs_to_collection.name);
                 } else if (sel.act === 'recs') {
                     Lampa.Activity.push({
-                        url: (isTv ? 'tv/' : 'movie/') + movie.id + '/recommendations',
-                        title: 'Похожие на: ' + (movie.title || movie.name),
+                        url: sim.url,
+                        title: sim.title,
                         component: 'category_full',
                         source: 'tmdb',
                         card_type: true,
@@ -1921,7 +2008,7 @@
                     });
                 } else if (sel.act === 'director') {
                     fetchTmdb(
-                        (isTv ? 'tv/' : 'movie/') + movie.id + '/credits',
+                        (realIsTv ? 'tv/' : 'movie/') + movie.id + '/credits',
                         null,
                         function (cred) {
                             var crew = (cred && cred.crew) ? cred.crew : [];
@@ -2950,32 +3037,31 @@
                             function (json) {
                                 var res = (json && json.results) ? json.results : [];
                                 if (res.length) {
+                                    var moreCard = {
+                                        id: 'suite_more_' + idx,
+                                        title: 'Ещё',
+                                        original_title: row.title,
+                                        lampa_suite_more: true,
+                                        lampa_suite_row: { title: row.title, media: row.media, url: resolvedUrl }
+                                    };
+                                    var rowResults = [moreCard].concat(res);
+
                                     loaded[idx] = {
-                                        results: res,
+                                        results: rowResults,
                                         title: row.title,
                                         url: resolvedUrl,
                                         total_pages: (json && json.total_pages) ? json.total_pages : 1,
-                                        onMore: function () {
-                                            Lampa.Select.show({
-                                                title: row.title + ' — Действия',
-                                                items: [
-                                                    { title: '🎛️ Фильтр раздела (Жанр / Год / Страна / Сортировка)', act: 'filter' },
-                                                    { title: '📋 Открыть всю ленту полностью', act: 'all' },
-                                                    { title: '🆕 Вся лента: От новых к старым', act: 'newest' }
-                                                ],
-                                                onSelect: function (sel) {
-                                                    if (sel.act === 'filter') {
-                                                        openSectionFilter(cfg.id);
-                                                    } else if (sel.act === 'all') {
-                                                        openCollectionWithSort({ title: row.title, media: row.media, url: resolvedUrl }, 'default');
-                                                    } else if (sel.act === 'newest') {
-                                                        openCollectionWithSort({ title: row.title, media: row.media, url: resolvedUrl }, 'newest');
-                                                    }
-                                                },
-                                                onBack: function () {
-                                                    Lampa.Controller.toggle('content');
+                                        card_events: {
+                                            onEnter: function (target, item) {
+                                                if (item && item.lampa_suite_more && item.lampa_suite_row) {
+                                                    openCollectionWithSort(item.lampa_suite_row, 'default');
+                                                    return;
                                                 }
-                                            });
+                                                openCardDirectly(item, row.media);
+                                            }
+                                        },
+                                        onMore: function () {
+                                            openSectionFilter(cfg.id);
                                         }
                                     };
                                 }
@@ -2987,6 +3073,32 @@
                         );
                     });
                 });
+
+                function decorateMoreCards() {
+                    var root = self.render();
+                    if (!root || !root.length) return;
+                    root.find('.items-line').each(function () {
+                        var firstCard = $(this).find('.card').first();
+                        if (!firstCard.length || firstCard.hasClass('lampa-suite-more-card')) return;
+                        firstCard.addClass('lampa-suite-more-card');
+                        var view = firstCard.find('.card__view').first();
+                        if (view.length && !view.find('.lampa-suite-more-inner').length) {
+                            view.append(
+                                '<div class="lampa-suite-more-inner">' +
+                                    '<div class="lampa-suite-more-circle">' +
+                                        '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+                                            '<line x1="5" y1="12" x2="19" y2="12"></line>' +
+                                            '<polyline points="12 5 19 12 12 19"></polyline>' +
+                                        '</svg>' +
+                                    '</div>' +
+                                    '<div class="lampa-suite-more-label">Ещё</div>' +
+                                    '<div class="lampa-suite-more-sub">Вся подборка</div>' +
+                                '</div>'
+                            );
+                        }
+                        firstCard.find('.card__title').text('Открыть всё');
+                    });
+                }
 
                 function checkDone() {
                     finished++;
@@ -3000,6 +3112,8 @@
                         return;
                     }
                     self.build(readyRows);
+                    setTimeout(decorateMoreCards, 60);
+                    setTimeout(decorateMoreCards, 350);
                 }
 
                 return this.render();
