@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.1.1';
+    var PLUGIN_VERSION = '3.2.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -4222,9 +4222,41 @@
         }
     }
 
+    var audioDspNodes = null;
+
+    function updateLiveAudioDsp() {
+        if (!audioDspNodes) return;
+        var mode = getSetting('suite_audio_mode');
+        try {
+            if (mode === 'off') {
+                audioDspNodes.hp.frequency.value = 10;
+                audioDspNodes.voiceEq.gain.value = 0;
+                audioDspNodes.comp.threshold.value = 0;
+                audioDspNodes.comp.ratio.value = 1;
+                audioDspNodes.gain.gain.value = 1.0;
+            } else if (mode === 'voice') {
+                audioDspNodes.hp.frequency.value = 70;
+                audioDspNodes.voiceEq.gain.value = 6.0;
+                audioDspNodes.comp.threshold.value = -24;
+                audioDspNodes.comp.ratio.value = 6;
+                audioDspNodes.gain.gain.value = 1.15;
+            } else {
+                audioDspNodes.hp.frequency.value = 95;
+                audioDspNodes.voiceEq.gain.value = 5.0;
+                audioDspNodes.comp.threshold.value = -32;
+                audioDspNodes.comp.ratio.value = 14;
+                audioDspNodes.gain.gain.value = 1.35;
+            }
+        } catch (e) {}
+    }
+
     function attachNightAudio(video) {
         var mode = getSetting('suite_audio_mode');
-        if (!mode || mode === 'off' || !video || video._lampaSuiteAudioBound) return;
+        if (!mode || mode === 'off' || !video) return;
+        if (video._lampaSuiteAudioBound) {
+            updateLiveAudioDsp();
+            return;
+        }
         try {
             var AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
@@ -4234,47 +4266,113 @@
             }
             var src = audioCtxRef.createMediaElementSource(video);
 
-            // 1. High-Pass (85 Гц) — убирает лишний гул взрывов и басов
             var hp = audioCtxRef.createBiquadFilter();
             hp.type = 'highpass';
-            hp.frequency.value = mode === 'night' ? 95 : 70;
 
-            // 2. Voice Boost EQ (2200 Гц, +5.5 дБ) — вытягивает голоса и диалоги на передний план
             var voiceEq = audioCtxRef.createBiquadFilter();
             voiceEq.type = 'peaking';
             voiceEq.frequency.value = 2200;
             voiceEq.Q.value = 1.05;
-            voiceEq.gain.value = mode === 'voice' ? 6.0 : 5.0;
 
-            // 3. Компрессор / Лимитер — жёстко прижимает громкие взрывы и выстрелы
             var comp = audioCtxRef.createDynamicsCompressor();
-            if (mode === 'night') {
-                comp.threshold.value = -32;
-                comp.knee.value = 24;
-                comp.ratio.value = 14;
-                comp.attack.value = 0.003;
-                comp.release.value = 0.18;
-            } else {
-                comp.threshold.value = -24;
-                comp.knee.value = 28;
-                comp.ratio.value = 6;
-                comp.attack.value = 0.006;
-                comp.release.value = 0.22;
-            }
+            comp.knee.value = 24;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.18;
 
-            // 4. Компенсация громкости (Make-up Gain)
             var gain = audioCtxRef.createGain();
-            gain.gain.value = mode === 'night' ? 1.35 : 1.15;
 
             src.connect(hp);
             hp.connect(voiceEq);
             voiceEq.connect(comp);
             comp.connect(gain);
             gain.connect(audioCtxRef.destination);
+
+            audioDspNodes = { hp: hp, voiceEq: voiceEq, comp: comp, gain: gain };
             video._lampaSuiteAudioBound = true;
+            updateLiveAudioDsp();
         } catch (err) {
             // Кросс-доменные потоки без CORS безопасно пропускаем
         }
+    }
+
+    function openPlayerPictureMenu() {
+        var cur = getSetting('suite_video_picture');
+        Lampa.Select.show({
+            title: '🎨 Пресет картинки (Видео)',
+            items: [
+                { title: (cur === 'off' ? '✅ ' : '') + 'Стандартная картинка', val: 'off' },
+                { title: (cur === 'anime' ? '✅ ' : '') + '🌸 Аниме Vivid (сочные цвета)', val: 'anime' },
+                { title: (cur === 'shadows' ? '✅ ' : '') + '🔦 Вытянуть тени (для тёмных сцен)', val: 'shadows' },
+                { title: (cur === 'warm' ? '✅ ' : '') + '🎬 Тёплый кинотеатр', val: 'warm' },
+                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (мягкая яркость)', val: 'night' }
+            ],
+            onSelect: function (sel) {
+                Lampa.Storage.set('suite_video_picture', sel.val);
+                applyStyles();
+                notify('🎨 Картинка: ' + sel.title.replace('✅ ', ''));
+                Lampa.Controller.toggle('player');
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('player');
+            }
+        });
+    }
+
+    function openPlayerAudioMenu() {
+        var cur = getSetting('suite_audio_mode');
+        Lampa.Select.show({
+            title: '🎚️ Умный звук (Голос + Анти-взрывы)',
+            items: [
+                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной кинозал (Голос + Анти-взрывы)', val: 'night' },
+                { title: (cur === 'voice' ? '✅ ' : '') + '🗣️ Усиление голоса (Voice Boost)', val: 'voice' },
+                { title: (cur === 'off' ? '✅ ' : '') + 'Выключен (оригинальный звук)', val: 'off' }
+            ],
+            onSelect: function (sel) {
+                Lampa.Storage.set('suite_audio_mode', sel.val);
+                var v = document.querySelector('video');
+                if (v) attachNightAudio(v);
+                updateLiveAudioDsp();
+                notify('🎚️ Звук: ' + sel.title.replace('✅ ', ''));
+                Lampa.Controller.toggle('player');
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('player');
+            }
+        });
+    }
+
+    function injectPlayerDockButtons() {
+        var leftBar = $('.player-panel__left').first();
+        if (!leftBar.length) return;
+        if (leftBar.find('.lampa-suite-pbtn').length) return;
+
+        var picBtn = $(
+            '<div class="player-panel__button button selector lampa-suite-pbtn" title="Пресет картинки">' +
+                '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<circle cx="12" cy="12" r="5"></circle>' +
+                    '<line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>' +
+                    '<line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>' +
+                    '<line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>' +
+                    '<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>' +
+                '</svg>' +
+            '</div>'
+        );
+        picBtn.on('hover:enter', openPlayerPictureMenu);
+
+        var audBtn = $(
+            '<div class="player-panel__button button selector lampa-suite-pbtn" title="Умный звук (Voice Boost)">' +
+                '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>' +
+                    '<line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>' +
+                    '<line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>' +
+                    '<line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>' +
+                '</svg>' +
+            '</div>'
+        );
+        audBtn.on('hover:enter', openPlayerAudioMenu);
+
+        leftBar.append(picBtn);
+        leftBar.append(audBtn);
     }
 
     function initPlayerProFeatures() {
@@ -4310,6 +4408,8 @@
 
             setTimeout(cleanPlayerTechBadges, 400);
             setTimeout(cleanPlayerTechBadges, 1500);
+            setTimeout(injectPlayerDockButtons, 450);
+            setTimeout(injectPlayerDockButtons, 1400);
 
             setTimeout(function () {
                 var video = document.querySelector('video');
@@ -4941,9 +5041,9 @@
     }
 
     function callGeminiAi(promptText, onSuccess, onError) {
-        var apiKey = (getSetting('suite_gemini_key') || '').trim();
+        var apiKey = String(getSetting('suite_gemini_key') || '').replace(/[\s\u0022\u0027\u200B-\u200D\uFEFF]/g, '');
         if (!apiKey) {
-            notify('🤖 Укажите ваш Gemini API Key в Настройки → Lampa Suite v3.0');
+            notify('🤖 Укажите ваш Gemini API Key в Настройки → Lampa Suite v3.2');
             if (onError) onError('no_key');
             return;
         }
@@ -4970,7 +5070,14 @@
                     if (onError) onError('parse');
                 }
             } else {
-                if (onError) onError('http_' + xhr.status);
+                var errDetail = 'HTTP ' + xhr.status;
+                try {
+                    var errJson = JSON.parse(xhr.responseText);
+                    if (errJson && errJson.error && errJson.error.message) {
+                        errDetail += ': ' + errJson.error.message.slice(0, 120);
+                    }
+                } catch (e2) {}
+                if (onError) onError(errDetail);
             }
         };
         xhr.onerror = function () { if (onError) onError('network'); };
