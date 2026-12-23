@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.0.0';
+    var PLUGIN_VERSION = '4.1.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -846,45 +846,58 @@
 
         if (skin === 'tokyo_winter' || skin === 'tokyo_jade') {
             var isWinter = skin === 'tokyo_winter';
-            var mainGrad = isWinter ? 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)' : 'linear-gradient(135deg, #34d399 0%, #10b981 100%)';
-            var focusText = isWinter ? '#fff6dc' : '#062118';
-            var focusRing = isWinter ? 'rgba(220, 38, 38, 0.72)' : 'rgba(16, 185, 129, 0.72)';
-            var subBg = isWinter ? 'linear-gradient(135deg, #991b1b, #7f1d1d)' : 'linear-gradient(135deg, #065f46, #064e3b)';
-            var subColor = isWinter ? '#f8e5b8' : '#a7f3d0';
-            var subBorder = isWinter ? 'rgba(229, 184, 105, 0.55)' : 'rgba(16, 185, 129, 0.55)';
+            // Строгая палитра из 3 цветов: Золотой (#e5b869), Изумрудный (#10b981 / #071011), Зимний красный с белым (#dc2626 / #ffffff)
+            var mainGrad = isWinter ? 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+            var focusText = '#ffffff';
+            var focusRing = isWinter ? 'rgba(220, 38, 38, 0.65)' : 'rgba(16, 185, 129, 0.65)';
 
-            s.push('body, .background { background: linear-gradient(155deg, #0a1516 0%, #071011 52%, #0c0d12 100%) !important; }');
+            s.push('body { background: linear-gradient(155deg, #0a1716 0%, #071011 55%, #061210 100%) !important; }');
+            s.push('.background { background: linear-gradient(155deg, #0a1716 0%, #071011 55%, #061210 100%) !important; }');
             s.push('.background__one, .background__two { opacity: 0.36 !important; }');
 
             // Чистая верхняя шапка (не fixed — никогда не наезжает на меню и MODS)
-            s.push('.head { position: relative !important; background: linear-gradient(180deg, rgba(7, 16, 17, 0.90) 0%, rgba(7, 16, 17, 0.42) 85%, transparent 100%) !important; padding: 0.55em 1.3em !important; z-index: 15 !important; }');
-            s.push('.lampa-suite-brand-pill { background: rgba(9, 19, 20, 0.94); color: #e5b869; border: 1.5px solid #e5b869; }');
-            s.push('.lampa-suite-brand-sub { background: ' + subBg + '; color: ' + subColor + '; border: 1px solid ' + subBorder + '; }');
-            s.push('.head__action { border-radius: 999px !important; background: rgba(11, 22, 23, 0.92) !important; border: 1px solid rgba(229, 184, 105, 0.30) !important; color: #f3f4f6 !important; }');
+            s.push('.head { position: relative !important; background: linear-gradient(180deg, rgba(7, 16, 17, 0.90) 0%, rgba(7, 16, 17, 0.40) 85%, transparent 100%) !important; padding: 0.55em 1.3em !important; z-index: 15 !important; }');
+            s.push('.lampa-suite-brand-pill { background: rgba(7, 16, 17, 0.94); color: #e5b869; border: 1.5px solid #e5b869; letter-spacing: 0.12em; }');
+            s.push('.head__action { border-radius: 999px !important; background: rgba(8, 22, 21, 0.92) !important; border: 1px solid rgba(229, 184, 105, 0.36) !important; color: #ffffff !important; }');
             s.push('.head__action.focus, .head__action.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; }');
-            s.push('.head__time { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important; }');
+            s.push('.head__time { color: #ffffff !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important; }');
 
-            // Опущенное, скруглённое капсульное боковое меню (без backdrop-filter)
-            s.push('.menu { margin: 1.1em 0 1em 0.65em !important; border-radius: 26px !important; background: rgba(8, 17, 18, 0.94) !important; border: 1px solid rgba(229, 184, 105, 0.34) !important; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important; padding: 0.7em 0.48em !important; }');
-            s.push('.menu__item { border-radius: 14px !important; margin: 0.16em 0 !important; padding: 0.58em 0.7em !important; border: 1px solid transparent !important; }');
-            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; box-shadow: 0 0 14px ' + focusRing + ' !important; transform: none !important; }');
+            // Опущенное, скруглённое капсульное боковое меню (строго внутри .wrap__left — НЕ обрезается и НЕ наезжает)
+            s.push('.wrap__left { overflow: visible !important; }');
+            s.push('.wrap__content { padding-left: 0.65em !important; box-sizing: border-box !important; }');
+            s.push('.menu { margin: 0.85em 0.25em !important; width: calc(100% - 0.5em) !important; max-width: 100% !important; border-radius: 26px !important; background: rgba(8, 17, 18, 0.94) !important; border: 1.5px solid rgba(229, 184, 105, 0.42) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important; padding: 0.65em 0.42em !important; }');
+            s.push('.menu__item { border-radius: 14px !important; margin: 0.14em 0 !important; padding: 0.55em 0.65em !important; border: 1px solid transparent !important; color: #e5e7eb !important; }');
+            s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; box-shadow: 0 0 12px ' + focusRing + ' !important; transform: none !important; }');
             s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg, .menu__item.hover .menu__ico svg { color: ' + focusText + ' !important; }');
 
-            // Заголовки рядов и карточки
-            s.push('.items-line__title { font-weight: 700 !important; color: #f8fafc !important; border-left: 3.5px solid #e5b869 !important; padding-left: 0.5em !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important; }');
-            s.push('.card__view, .card__img { border-radius: 14px !important; }');
-            s.push('.card__view { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5) !important; }');
-            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.04) !important; box-shadow: 0 0 0 2px #e5b869, 0 0 0 4px ' + focusRing + ', 0 10px 24px rgba(0, 0, 0, 0.72) !important; }');
-            s.push('.card.focus .card__view::after { border-color: #e5b869 !important; border-radius: 14px !important; }');
-            s.push('.card__vote { border-radius: 8px !important; background: rgba(10, 15, 16, 0.90) !important; color: #f4cb77 !important; border: 1px solid rgba(229, 184, 105, 0.55) !important; font-weight: 700 !important; padding: 0.14em 0.48em !important; }');
-            s.push('.card__type, .card__quality { border-radius: 8px !important; background: linear-gradient(135deg, #dc2626, #991b1b) !important; color: #ffffff !important; font-weight: 700 !important; }');
-            s.push('.card__title { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92) !important; }');
+            // Заголовки лент (НЕ перекрываются фокусом карточек)
+            s.push('.items-line__head { margin-bottom: 0.95em !important; padding-top: 0.25em !important; position: relative !important; z-index: 2 !important; }');
+            s.push('.items-line__body { padding-top: 0.2em !important; }');
+            s.push('.items-line__title { font-weight: 700 !important; color: #ffffff !important; border-left: 3.5px solid #e5b869 !important; padding-left: 0.5em !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important; }');
 
-            // Страница фильма и модальные окна (непрозрачный тёмный нефрит — 0 лагов)
-            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(11, 22, 23, 0.90) !important; border: 1px solid rgba(229, 184, 105, 0.34) !important; padding: 0.66em 1.25em !important; font-weight: 600 !important; color: #f8fafc !important; }');
-            s.push('.full-start__button.focus, .simple-button.focus { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; }');
+            // Карточки: золотая рамка фокуса (без гигантской белой обводки и без сдвига на заголовок!)
+            s.push('.card__view, .card__img { border-radius: 14px !important; }');
+            s.push('.card__view { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.52) !important; }');
+            s.push('.card__view::after { top: -2px !important; left: -2px !important; right: -2px !important; bottom: -2px !important; border-radius: 14px !important; border: 2.5px solid transparent !important; box-shadow: none !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.015) !important; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72) !important; }');
+            s.push('.card.focus .card__view::after, .card.hover .card__view::after { border-color: #e5b869 !important; box-shadow: 0 0 0 1.5px ' + focusRing + ' !important; }');
+
+            // Расположение бейджей как на концепте: рейтинг ВВЕРХУ СЛЕВА, TV/Фильм ВВЕРХУ СПРАВА — НЕ перекрывают дату серий внизу!
+            s.push('.card__vote { position: absolute !important; top: 0.45em !important; left: 0.45em !important; right: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: rgba(7, 16, 17, 0.92) !important; color: #f4cb77 !important; border: 1px solid #e5b869 !important; font-weight: 700 !important; padding: 0.14em 0.45em !important; z-index: 4 !important; line-height: 1.25 !important; }');
+            s.push('.card__type { position: absolute !important; top: 0.45em !important; right: 0.45em !important; left: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: linear-gradient(135deg, #dc2626, #991b1b) !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.30) !important; font-weight: 700 !important; padding: 0.14em 0.45em !important; z-index: 4 !important; line-height: 1.25 !important; }');
+            s.push('.card__quality { border-radius: 7px !important; background: rgba(6, 78, 59, 0.92) !important; color: #ffffff !important; border: 1px solid #10b981 !important; font-weight: 700 !important; }');
+            s.push('.card__icons { top: 2.35em !important; }');
+            s.push('.card__title { color: #ffffff !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92) !important; }');
+
+            // Кнопки карточки фильма — только .full-start__button! НЕ трогаем padding/height у .simple-button (MODS's озвучки и сезоны!)
+            s.push('.full-start__button { border-radius: 999px !important; background: rgba(8, 22, 21, 0.90) !important; border: 1px solid rgba(229, 184, 105, 0.38) !important; padding: 0.66em 1.25em !important; font-weight: 600 !important; color: #ffffff !important; }');
+            s.push('.full-start__button.focus, .full-start__button.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; }');
+            s.push('.simple-button { border-radius: 12px !important; background: rgba(8, 22, 21, 0.90) !important; border: 1px solid rgba(229, 184, 105, 0.34) !important; color: #ffffff !important; }');
+            s.push('.simple-button.focus, .simple-button.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; }');
             s.push('.full-start-new__poster img, .full-start__poster img { border-radius: 16px !important; }');
-            s.push('.settings__content, .selectbox__content, .modal__content { background: #0b1617 !important; border: 1px solid rgba(229, 184, 105, 0.34) !important; border-radius: 20px !important; }');
+
+            // Модальные окна и настройки
+            s.push('.settings__content, .selectbox__content, .modal__content { background: #071313 !important; border: 1px solid rgba(229, 184, 105, 0.38) !important; border-radius: 20px !important; }');
             s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 12px !important; margin-bottom: 0.22em !important; }');
             s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; }');
         } else if (skin === 'appletv') {
@@ -912,10 +925,11 @@
             s.push('.card__vote { border-radius: 999px !important; background: rgba(15, 18, 28, 0.90) !important; padding: 0.18em 0.52em !important; font-weight: 700 !important; border: 1px solid rgba(255,255,255,0.2) !important; }');
             s.push('.card__type, .card__quality { border-radius: 999px !important; }');
 
-            // Страница фильма (Full)
+            // Страница фильма (Full) — не ломаем padding/radius у MODS's .simple-button
             s.push('.full-start-new__body, .full-start__body { padding-top: 1.5em !important; }');
-            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; padding: 0.72em 1.3em !important; font-weight: 600 !important; }');
+            s.push('.full-start__button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; padding: 0.72em 1.3em !important; font-weight: 600 !important; }');
             s.push('.full-start__button.focus, .full-start__button.hover, .simple-button.focus { background: #ffffff !important; color: #000000 !important; }');
+            s.push('.simple-button { background: rgba(255, 255, 255, 0.12) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; }');
             s.push('.full-start-new__poster, .full-start__poster { border-radius: 20px !important; overflow: hidden !important; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65) !important; }');
 
             // Настройки, списки выбора и модальные окна
@@ -962,7 +976,7 @@
             s.push('.card.focus .card__view::after { border-color: #00f5d4 !important; border-radius: 14px !important; }');
             s.push('.card__vote { background: rgba(5, 6, 20, 0.90) !important; color: #00f5d4 !important; border: 1px solid #00f5d4 !important; border-radius: 8px !important; }');
 
-            s.push('.full-start__button, .simple-button { border-radius: 12px !important; background: rgba(168, 85, 247, 0.16) !important; border: 1px solid rgba(168, 85, 247, 0.45) !important; }');
+            s.push('.full-start__button { border-radius: 12px !important; background: rgba(168, 85, 247, 0.16) !important; border: 1px solid rgba(168, 85, 247, 0.45) !important; }');
             s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; font-weight: 700 !important; }');
             s.push('.settings__content, .selectbox__content, .modal__content { background: #0a0c20 !important; border: 1px solid rgba(0, 245, 212, 0.32) !important; border-radius: 18px !important; }');
             s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: linear-gradient(90deg, #00f5d4, #a855f7) !important; color: #050614 !important; border-radius: 10px !important; }');
@@ -987,7 +1001,7 @@
             s.push('.card__vote { border-radius: 999px !important; background: rgba(12, 14, 20, 0.9) !important; font-weight: 700 !important; padding: 0.16em 0.55em !important; }');
             s.push('.card__type, .card__quality { border-radius: 999px !important; background: rgba(255, 77, 141, 0.9) !important; color: #ffffff !important; }');
 
-            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; padding: 0.68em 1.25em !important; font-weight: 600 !important; }');
+            s.push('.full-start__button { border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; border: 1px solid rgba(255, 77, 141, 0.25) !important; padding: 0.68em 1.25em !important; font-weight: 600 !important; }');
             s.push('.full-start__button.focus, .simple-button.focus { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; color: #ffffff !important; }');
             s.push('.full-start-new__poster img, .full-start__poster img { border-radius: 16px !important; }');
             s.push('.settings__content, .selectbox__content, .modal__content { background: #12141e !important; border: 1px solid rgba(255, 77, 141, 0.28) !important; border-radius: 20px !important; }');
@@ -1021,7 +1035,7 @@
             s.push('.card__view, .card__img { border-radius: 16px !important; }');
             s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.05) !important; box-shadow: 0 12px 30px rgba(0,0,0,0.75), 0 0 0 2.5px #ffffff !important; }');
             s.push('.card.focus .card__view::after { border-color: #ffffff !important; border-radius: 16px !important; }');
-            s.push('.full-start__button, .simple-button { border-radius: 999px !important; background: rgba(255,255,255,0.12) !important; }');
+            s.push('.full-start__button { border-radius: 999px !important; background: rgba(255,255,255,0.12) !important; }');
             s.push('.full-start__button.focus, .simple-button.focus, .settings-param.focus, .selectbox-item.focus { background: #ffffff !important; color: #003087 !important; }');
             s.push('.settings__content, .selectbox__content, .modal__content { background: #0a101e !important; border: 1px solid rgba(0, 112, 243, 0.35) !important; border-radius: 22px !important; }');
         }
@@ -1089,9 +1103,7 @@
         if (!logoHost.length) return;
 
         var html = '';
-        if (skin === 'tokyo_winter') html = '<span class="lampa-suite-brand-pill">TOKYO+ JADE <em class="lampa-suite-brand-sub">WINTER</em></span>';
-        else if (skin === 'tokyo_jade') html = '<span class="lampa-suite-brand-pill">TOKYO+ JADE <em class="lampa-suite-brand-sub">MAOMAO</em></span>';
-        else if (skin === 'tokyo') html = '<span class="lampa-suite-brand-pill">TOKYO+</span>';
+        if (skin === 'tokyo_winter' || skin === 'tokyo_jade' || skin === 'tokyo') html = '<span class="lampa-suite-brand-pill">TOKYO+</span>';
         else if (skin === 'appletv') html = '<span class="lampa-suite-brand-pill">VISION TV</span>';
         else if (skin === 'netflix') html = '<span class="lampa-suite-brand-pill">CINEMA+</span>';
         else if (skin === 'cyber') html = '<span class="lampa-suite-brand-pill">NEON OS</span>';
@@ -1112,46 +1124,46 @@
         css.push('.lampa-suite-badge--new { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }');
         css.push('.lampa-suite-badge--status { background: rgba(59, 130, 246, 0.25); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.45); }');
         css.push('.lampa-suite-badge--note { background: rgba(168, 85, 247, 0.25); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.45); }');
-        css.push('.lampa-suite-badge--verdict { display: block; width: fit-content; background: rgba(255, 77, 141, 0.16); color: #ffe4ee; border: 1px solid rgba(255, 77, 141, 0.42); margin-top: 0.35em; padding: 0.32em 0.8em; font-size: 0.88em; }');
-        css.push('.lampa-suite-sleep-active svg { color: #f59e0b !important; }');
+        css.push('.lampa-suite-badge--verdict { display: block; width: fit-content; background: rgba(6, 78, 59, 0.45); color: #ffffff; border: 1px solid rgba(229, 184, 105, 0.55); margin-top: 0.35em; padding: 0.32em 0.8em; font-size: 0.88em; }');
+        css.push('.lampa-suite-sleep-active svg { color: #e5b869 !important; }');
         css.push('.lampa-suite-logo-img { max-height: 4.5em; max-width: 18em; object-fit: contain; display: block; margin-bottom: 0.4em; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.65)); }');
-        css.push('.lampa-suite-ambient { background: radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.22), transparent 55%), radial-gradient(circle at 85% 30%, rgba(168, 85, 247, 0.18), transparent 55%) !important; }');
-        css.push('.lampa-suite-more-card .card__view { background: linear-gradient(145deg, rgba(255, 77, 141, 0.16), rgba(20, 22, 34, 0.92)) !important; border: 1.5px solid rgba(255, 255, 255, 0.16) !important; display: flex !important; align-items: center !important; justify-content: center !important; }');
-        css.push('.lampa-suite-more-card .card__img, .lampa-suite-more-card .card__vote, .lampa-suite-more-card .card__type, .lampa-suite-more-card .card__age, .lampa-suite-more-card .card__quality { display: none !important; }');
+        css.push('.lampa-suite-ambient { background: radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.20), transparent 55%), radial-gradient(circle at 85% 30%, rgba(229, 184, 105, 0.14), transparent 55%) !important; }');
+        css.push('.lampa-suite-more-card .card__view { background: linear-gradient(145deg, rgba(6, 78, 59, 0.62), rgba(7, 16, 17, 0.96)) !important; border: 1.5px solid rgba(229, 184, 105, 0.48) !important; display: flex !important; align-items: center !important; justify-content: center !important; }');
+        css.push('.lampa-suite-more-card img, .lampa-suite-more-card .card__img, .lampa-suite-more-card .card__vote, .lampa-suite-more-card .card__type, .lampa-suite-more-card .card__age, .lampa-suite-more-card .card__quality, .lampa-suite-more-card .card__icons { display: none !important; opacity: 0 !important; }');
         css.push('.lampa-suite-more-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1em; gap: 0.65em; z-index: 2; }');
-        css.push('.lampa-suite-more-circle { width: 3.4em; height: 3.4em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, 0.28); }');
+        css.push('.lampa-suite-more-circle { width: 3.4em; height: 3.4em; border-radius: 999px; background: rgba(16, 185, 129, 0.22); display: flex; align-items: center; justify-content: center; border: 1.5px solid #e5b869; color: #ffffff; }');
         css.push('.lampa-suite-more-label { font-size: 1.15em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #ffffff; }');
-        css.push('.lampa-suite-more-sub { font-size: 0.78em; opacity: 0.72; color: #ffffff; line-height: 1.25; }');
-        css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle, .lampa-suite-more-card.hover .lampa-suite-more-circle { background: #ff4d8d !important; border-color: #ffffff !important; }');
-        css.push('.lampa-rate-gold { color: #fbbf24 !important; border-color: #f59e0b !important; }');
+        css.push('.lampa-suite-more-sub { font-size: 0.78em; opacity: 0.8; color: #f4cb77; line-height: 1.25; }');
+        css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle, .lampa-suite-more-card.hover .lampa-suite-more-circle { background: #dc2626 !important; border-color: #ffffff !important; color: #ffffff !important; }');
+        css.push('.lampa-rate-gold { color: #f4cb77 !important; border-color: #e5b869 !important; }');
         css.push('.lampa-rate-green { color: #34d399 !important; border-color: #10b981 !important; }');
         css.push('.lampa-rate-yellow { color: #facc15 !important; border-color: #eab308 !important; }');
         css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
-        css.push('.lampa-suite-ep-badge { position: absolute; left: 0.45em; bottom: 0.45em; right: 0.45em; background: rgba(12, 14, 22, 0.9); border: 1px solid rgba(255, 77, 141, 0.55); color: #ffe4ee; font-size: 0.72em; font-weight: 700; padding: 0.22em 0.5em; border-radius: 8px; text-align: center; z-index: 4; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
+        css.push('.lampa-suite-ep-badge { position: absolute; left: 0.4em; bottom: 0.4em; right: 0.4em; background: rgba(7, 16, 17, 0.92); border: 1px solid rgba(229, 184, 105, 0.65); color: #ffffff; font-size: 0.7em; font-weight: 700; padding: 0.2em 0.45em; border-radius: 7px; text-align: center; z-index: 4; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 4; display: none; }');
         css.push('body.lampa-suite-hud-hidden .player > *:not(.player-video), body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info, body.lampa-suite-hud-hidden #lampa-suite-pause-dim, body.lampa-suite-hud-hidden #lampa-suite-next-toast { opacity: 0 !important; visibility: hidden !important; background: transparent !important; }');
-        css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
+        css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(7, 16, 17, 0.95); border: 1.5px solid #e5b869; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
         css.push('#lampa-suite-screensaver { position: fixed; inset: 0; background: #000; z-index: 999999; display: none; background-size: cover; background-position: center; }');
         css.push('.lampa-ss-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.82) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 3em 4em; }');
         css.push('.lampa-ss-clock { font-size: 5.5em; font-weight: 800; color: #fff; letter-spacing: -0.03em; line-height: 1; }');
-        css.push('.lampa-ss-title { font-size: 1.8em; font-weight: 600; color: #ff8fab; margin-top: 0.35em; }');
+        css.push('.lampa-ss-title { font-size: 1.8em; font-weight: 600; color: #e5b869; margin-top: 0.35em; }');
         css.push('.lampa-ss-hint { font-size: 0.9em; opacity: 0.6; color: #fff; margin-top: 0.6em; }');
         css.push('.lampa-suite-tiles-wrap { display: flex; flex-wrap: nowrap; gap: 0.75em; padding: 0.4em 1.5em 1.2em 1.5em; overflow-x: auto; }');
-        css.push('.lampa-suite-tile { flex: 1 0 11.5em; background: linear-gradient(135deg, rgba(255, 77, 141, 0.16), rgba(18, 20, 30, 0.96)); border: 1px solid rgba(255, 77, 141, 0.3); border-radius: 16px; padding: 0.95em 1.05em; cursor: pointer; box-sizing: border-box; }');
-        css.push('.lampa-suite-tile.focus, .lampa-suite-tile.hover { background: linear-gradient(135deg, #ff4d8d, #ff2e7a) !important; border-color: #ffffff !important; color: #ffffff !important; }');
+        css.push('.lampa-suite-tile { flex: 1 0 11.5em; background: linear-gradient(135deg, rgba(6, 78, 59, 0.42), rgba(7, 16, 17, 0.96)); border: 1px solid rgba(229, 184, 105, 0.35); border-radius: 16px; padding: 0.95em 1.05em; cursor: pointer; box-sizing: border-box; }');
+        css.push('.lampa-suite-tile.focus, .lampa-suite-tile.hover { background: linear-gradient(135deg, #dc2626, #991b1b) !important; border-color: #e5b869 !important; color: #ffffff !important; }');
         css.push('.lampa-suite-tile__ico { font-size: 1.55em; line-height: 1; margin-bottom: 0.35em; }');
         css.push('.lampa-suite-tile__title { font-size: 1.02em; font-weight: 800; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('.lampa-suite-tile__sub { font-size: 0.76em; opacity: 0.75; color: #ffffff; margin-top: 0.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('.lampa-suite-cw-section { padding: 0.2em 1.5em 1.1em 1.5em; }');
-        css.push('.lampa-suite-cw-head { font-size: 1.32em; font-weight: 800; color: #f8fafc; border-left: 4px solid #ff4d8d; padding-left: 0.55em; margin-bottom: 0.7em; }');
+        css.push('.lampa-suite-cw-head { font-size: 1.32em; font-weight: 800; color: #ffffff; border-left: 4px solid #e5b869; padding-left: 0.55em; margin-bottom: 0.7em; }');
         css.push('.lampa-suite-cw-row { display: flex; flex-wrap: nowrap; gap: 0.85em; overflow-x: auto; padding-bottom: 0.4em; }');
         css.push('.lampa-suite-cw-card { flex: 0 0 9.5em; cursor: pointer; }');
-        css.push('.lampa-suite-cw-poster { position: relative; width: 100%; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: #181a24; border: 2px solid transparent; }');
+        css.push('.lampa-suite-cw-poster { position: relative; width: 100%; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden; background: #0b1617; border: 2px solid transparent; }');
         css.push('.lampa-suite-cw-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }');
-        css.push('.lampa-suite-cw-card.focus .lampa-suite-cw-poster, .lampa-suite-cw-card.hover .lampa-suite-cw-poster { border-color: #ff4d8d !important; transform: scale(1.04); }');
+        css.push('.lampa-suite-cw-card.focus .lampa-suite-cw-poster, .lampa-suite-cw-card.hover .lampa-suite-cw-poster { border-color: #e5b869 !important; transform: scale(1.03); }');
         css.push('.lampa-suite-cw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.22); }');
-        css.push('.lampa-suite-cw-bar > i { display: block; height: 100%; width: 55%; background: linear-gradient(90deg, #ff2e7a, #ff8fab); }');
-        css.push('.lampa-suite-cw-name { font-size: 0.86em; font-weight: 600; color: #f1f5f9; margin-top: 0.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
+        css.push('.lampa-suite-cw-bar > i { display: block; height: 100%; width: 55%; background: linear-gradient(90deg, #dc2626, #e5b869); }');
+        css.push('.lampa-suite-cw-name { font-size: 0.86em; font-weight: 600; color: #ffffff; margin-top: 0.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
 
         // Антиспойлер для сериалов
         if (getSetting('suite_mod_card_info') && getSetting('suite_antispoiler')) {
@@ -1199,32 +1211,40 @@
             css.push('video, .player-video video, .player-video__video { filter: brightness(0.82) contrast(1.04) !important; -webkit-filter: brightness(0.82) contrast(1.04) !important; }');
         }
 
-        // Новогодний фон (7 аниме + арт Мао Мао) и лёгкий CSS-снегопад (без backdrop-filter)
-        css.push('@keyframes lampaSuiteSnowFall { 0% { transform: translate3d(0, -20px, 0); opacity: 0; } 12% { opacity: 0.85; } 88% { opacity: 0.65; } 100% { transform: translate3d(24px, 105vh, 0); opacity: 0; } }');
-        css.push('#lampa-suite-bg-stage { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 1; transition: opacity 0.35s ease; }');
+        // Полностью скрываем нативный снег Lampa (оставляем только наш поверх всех карточек!)
+        css.push('.snow, .snowfall, .snowflakes, .winter-snow, .new-year-snow, canvas.snow, #snow, body > canvas { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }');
+
+        // Новогодний фон (7 аниме + арт Мао Мао) и НАШ лёгкий CSS-снегопад ПОВЕРХ всех карточек (без backdrop-filter)
+        css.push('@keyframes lampaSuiteSnowA { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.92; } 90% { opacity: 0.72; } 100% { transform: translate3d(26px, 104vh, 0); opacity: 0; } }');
+        css.push('@keyframes lampaSuiteSnowB { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.88; } 90% { opacity: 0.68; } 100% { transform: translate3d(-22px, 104vh, 0); opacity: 0; } }');
+        css.push('#lampa-suite-bg-stage { position: fixed; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; opacity: 1; transition: opacity 0.35s ease; }');
         css.push('.lampa-suite-bg-layer { position: absolute; inset: 0; background-size: cover; background-position: right 18%; background-repeat: no-repeat; opacity: 0; transition: opacity 1.1s ease; }');
         css.push('.lampa-suite-bg-layer.active { opacity: 1; }');
         css.push('#lampa-suite-bg-vignette { position: absolute; inset: 0; pointer-events: none; }');
-        css.push('#lampa-suite-bg-bokeh { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 78% 12%, rgba(229, 184, 105, 0.16) 0%, transparent 42%), radial-gradient(circle at 18% 25%, rgba(185, 28, 28, 0.12) 0%, transparent 38%), radial-gradient(circle at 86% 86%, rgba(16, 185, 129, 0.10) 0%, transparent 40%); }');
-        css.push('#lampa-suite-snow { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }');
-        css.push('.lampa-suite-flake { position: absolute; top: -12px; border-radius: 999px; animation: lampaSuiteSnowFall linear infinite; }');
-        css.push('body.lampa-suite-bg-on .background { background: transparent !important; }');
-        css.push('body.lampa-suite-bg-on .background__one, body.lampa-suite-bg-on .background__two { opacity: 0 !important; }');
-        css.push('body.lampa-suite-bg-paused #lampa-suite-bg-stage, body.lampa-suite-bg-paused #lampa-suite-snow { opacity: 0 !important; visibility: hidden !important; }');
+        css.push('#lampa-suite-bg-bokeh { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 78% 12%, rgba(229, 184, 105, 0.16) 0%, transparent 42%), radial-gradient(circle at 18% 25%, rgba(220, 38, 38, 0.12) 0%, transparent 38%), radial-gradient(circle at 86% 86%, rgba(16, 185, 129, 0.10) 0%, transparent 40%); }');
+        css.push('#lampa-suite-snow { position: fixed; inset: 0; z-index: 9990 !important; pointer-events: none !important; overflow: hidden; }');
+        css.push('.lampa-suite-flake { position: absolute; top: -14px; border-radius: 999px; will-change: transform; }');
+        css.push('.lampa-suite-flake--a { animation: lampaSuiteSnowA linear infinite; }');
+        css.push('.lampa-suite-flake--b { animation: lampaSuiteSnowB linear infinite; }');
+        // Полностью скрываем фоновые карточки Lampa, чтобы наш аниме-фон НЕ пропадал через 5 секунд!
+        css.push('body.lampa-suite-bg-on .background, body.lampa-suite-bg-on .background * { display: none !important; opacity: 0 !important; visibility: hidden !important; }');
+        css.push('body.lampa-suite-bg-paused #lampa-suite-bg-stage { opacity: 0 !important; visibility: hidden !important; }');
+        css.push('body.lampa-suite-player-on #lampa-suite-snow { opacity: 0 !important; visibility: hidden !important; }');
 
         // Чистая шапка: скрываем колокольчик, пользователя, коннект/трансляцию, ленту, премиум, фуллскрин и луну
         if (getSetting('suite_clean_header')) {
             css.push('.head__actions .open--notice, .head__actions .notice--icon, .head__actions .open--profile, .head__actions .open--broadcast, .head__actions .open--feed, .head__actions .open--premium, .head__actions .full-screen, .head__actions .lampa-suite-sleep-btn { display: none !important; }');
         }
 
-        // Компактные карточки: 2 полных ряда на экране ТВ без обрезки снизу
+        // Компактные карточки: 2 полных ряда на экране ТВ без обрезки снизу и без перекрытия заголовков
         if (getSetting('suite_compact_cards')) {
-            css.push('.items-line { margin-bottom: 0.65em !important; }');
-            css.push('.items-line__head { margin-bottom: 0.5em !important; padding-top: 0.12em !important; }');
+            css.push('.card:not(.card--wide):not(.card--collection) { width: 10.1em !important; }');
+            css.push('.card.card--wide { width: 17.5em !important; }');
+            css.push('.items-line { margin-bottom: 0.55em !important; }');
+            css.push('.items-line__head { margin-bottom: 0.95em !important; padding-top: 0.2em !important; }');
             css.push('.items-line__title { font-size: 1.06em !important; line-height: 1.2 !important; }');
-            css.push('.items-cards .card, .category-full .card { width: 10.6em !important; }');
-            css.push('.card__title { font-size: 0.86em !important; margin-top: 0.35em !important; line-height: 1.18 !important; }');
-            css.push('.card__age { font-size: 0.72em !important; margin-top: 0.12em !important; }');
+            css.push('.card__title { font-size: 0.85em !important; margin-top: 0.35em !important; line-height: 1.18 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }');
+            css.push('.card__age { font-size: 0.72em !important; margin-top: 0.1em !important; }');
         }
 
         var autoNight = !!getSetting('suite_auto_night') && isNightTime();
@@ -1261,12 +1281,12 @@
             css.push('.menu { background: rgba(15, 18, 25, 0.72) !important; }');
         }
 
-        // Скругление
+        // Скругление (не трогаем MODS's .simple-button)
         if (radius !== 'default') {
             var r = parseInt(radius, 10);
             if (!isNaN(r)) {
                 css.push('.card__view, .card__img, .card__view::after, .card__promo { border-radius: ' + r + 'px !important; }');
-                css.push('.full-start__button, .simple-button, .settings-param, .menu__item { border-radius: ' + Math.min(r, 14) + 'px !important; }');
+                css.push('.full-start__button, .settings-param, .menu__item { border-radius: ' + Math.min(r, 14) + 'px !important; }');
             }
         }
 
@@ -1280,14 +1300,16 @@
             css.push('.card__vote { border-left: 3px solid ' + accent + ' !important; }');
         }
 
-        // Эффект фокуса
-        if (focusStyle === 'glow') {
-            var glowColor = accent || 'rgba(255, 255, 255, 0.55)';
-            css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.05); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px ' + glowColor + ' !important; transition: transform 0.2s ease, box-shadow 0.2s ease; }');
-        } else if (focusStyle === 'zoom') {
-            css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07); transition: transform 0.2s ease; }');
-        } else if (focusStyle === 'minimal') {
-            css.push('.card.focus .card__view, .card.hover .card__view { transform: none !important; box-shadow: none !important; }');
+        // Эффект фокуса (для tokyo_winter / tokyo_jade оставляем фирменную золотую рамку без перезаписи белым свечением)
+        if (fullSkin !== 'tokyo_winter' && fullSkin !== 'tokyo_jade') {
+            if (focusStyle === 'glow') {
+                var glowColor = accent || 'rgba(255, 255, 255, 0.55)';
+                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.05); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px ' + glowColor + ' !important; transition: transform 0.2s ease, box-shadow 0.2s ease; }');
+            } else if (focusStyle === 'zoom') {
+                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07); transition: transform 0.2s ease; }');
+            } else if (focusStyle === 'minimal') {
+                css.push('.card.focus .card__view, .card.hover .card__view { transform: none !important; box-shadow: none !important; }');
+            }
         }
 
         // Масштаб шрифта
@@ -1574,20 +1596,21 @@
 
         bgSnowEl = document.createElement('div');
         bgSnowEl.id = 'lampa-suite-snow';
-        for (var i = 0; i < 18; i++) {
+        for (var i = 0; i < 26; i++) {
             var flake = document.createElement('span');
-            flake.className = 'lampa-suite-flake';
-            var size = (i % 5 === 0) ? 4 : (i % 3 === 0 ? 3 : 2);
-            var isGold = (i % 4 === 0);
+            flake.className = 'lampa-suite-flake ' + (i % 2 === 0 ? 'lampa-suite-flake--a' : 'lampa-suite-flake--b');
+            var size = (i % 6 === 0) ? 5 : (i % 3 === 0 ? 4 : (i % 2 === 0 ? 3 : 2));
+            var isGold = (i % 5 === 0);
             flake.style.width = size + 'px';
             flake.style.height = size + 'px';
-            flake.style.left = ((i * 19 + 5) % 97) + '%';
-            flake.style.background = isGold ? 'rgba(244, 203, 119, 0.72)' : 'rgba(255, 255, 255, 0.60)';
-            flake.style.animationDuration = (8 + (i % 6) * 1.6) + 's';
-            flake.style.animationDelay = (-(i * 0.9) % 10) + 's';
+            flake.style.left = ((i * 17 + 4) % 98) + '%';
+            flake.style.background = isGold ? 'rgba(244, 203, 119, 0.85)' : 'rgba(255, 255, 255, 0.82)';
+            flake.style.boxShadow = isGold ? '0 0 6px rgba(229, 184, 105, 0.65)' : '0 0 4px rgba(255, 255, 255, 0.55)';
+            flake.style.animationDuration = (7 + (i % 7) * 1.45) + 's';
+            flake.style.animationDelay = (-(i * 0.8) % 11) + 's';
             bgSnowEl.appendChild(flake);
         }
-        document.body.insertBefore(bgSnowEl, bgStageEl.nextSibling);
+        document.body.appendChild(bgSnowEl);
     }
 
     function applyBgVignette() {
@@ -1623,6 +1646,7 @@
         var shouldHide = !uiOn || pack === 'off' || playerActiveFlag || isFullCard;
         document.body.classList.toggle('lampa-suite-bg-paused', shouldHide);
         document.body.classList.toggle('lampa-suite-bg-on', !shouldHide);
+        document.body.classList.toggle('lampa-suite-player-on', !uiOn || playerActiveFlag);
     }
 
     function rotateAnimeBackgroundNow(showToast) {
