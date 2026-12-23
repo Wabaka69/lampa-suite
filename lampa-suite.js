@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.7.0';
+    var PLUGIN_VERSION = '2.7.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -60,6 +60,7 @@
         // Модуль 6: Инструменты и плеер
         suite_player_clean_badges: true,
         suite_player_pause_dim: true,
+        suite_player_autohide: true,
         suite_night_audio: false,
         suite_next_ep_countdown: true,
         suite_screensaver: '0',
@@ -1036,6 +1037,7 @@
         css.push('.lampa-rate-yellow { color: #facc15 !important; border-color: #eab308 !important; }');
         css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
         css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); pointer-events: none; z-index: 4; display: none; }');
+        css.push('body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }');
         css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
         css.push('#lampa-suite-screensaver { position: fixed; inset: 0; background: #000; z-index: 999999; display: none; background-size: cover; background-position: center; }');
         css.push('.lampa-ss-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.82) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 3em 4em; }');
@@ -3762,6 +3764,12 @@
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
+            param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
+            field: { name: 'Плеер: автоскрытие панели через 5 сек', description: 'Само скрывает меню плеера и паузы при бездействии (возвращается любой кнопкой)' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
             param: { name: 'suite_night_audio', type: 'trigger', default: DEFAULTS.suite_night_audio },
             field: { name: 'Плеер: ночной компрессор звука', description: 'Выравнивает тихие диалоги и громкие взрывы ночью' }
         });
@@ -3966,11 +3974,29 @@
         setTimeout(colorizeAllRatings, 1000);
     }
 
-    // --- ПЛЕЕР PRO: ОЧИСТКА ТЕХ-БЕЙДЖЕЙ, ЗАТЕМНЕНИЕ ПАУЗЫ, НОЧНОЙ ЗВУК, ОБРАТНЫЙ ОТСЧЁТ ---
+    // --- ПЛЕЕР PRO: ОЧИСТКА ТЕХ-БЕЙДЖЕЙ, ЗАТЕМНЕНИЕ ПАУЗЫ, АВТОСКРЫТИЕ 5 СЕК, НОЧНОЙ ЗВУК, ОБРАТНЫЙ ОТСЧЁТ ---
     var pauseDimEl = null;
     var nextToastEl = null;
     var nextEpCanceled = false;
     var audioCtxRef = null;
+    var playerHudTimer = null;
+    var playerActiveFlag = false;
+
+    function resetPlayerHudAutoHide() {
+        document.body.classList.remove('lampa-suite-hud-hidden');
+        if (playerHudTimer) {
+            clearTimeout(playerHudTimer);
+            playerHudTimer = null;
+        }
+        if (!playerActiveFlag || !getSetting('suite_player_autohide')) return;
+        playerHudTimer = setTimeout(function () {
+            if (!playerActiveFlag || !getSetting('suite_player_autohide')) return;
+            document.body.classList.add('lampa-suite-hud-hidden');
+            if (Lampa.PlayerPanel && Lampa.PlayerPanel.hide) {
+                try { Lampa.PlayerPanel.hide(); } catch (e) {}
+            }
+        }, 5000);
+    }
 
     function cleanPlayerTechBadges() {
         if (!getSetting('suite_player_clean_badges')) return;
@@ -4049,10 +4075,18 @@
 
         if (!Lampa.Player || !Lampa.Player.listener) return;
 
+        ['keydown', 'click', 'mousemove', 'touchstart'].forEach(function (evt) {
+            window.addEventListener(evt, function () {
+                if (playerActiveFlag) resetPlayerHudAutoHide();
+            }, true);
+        });
+
         Lampa.Player.listener.follow('start', function () {
+            playerActiveFlag = true;
             nextEpCanceled = false;
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
+            resetPlayerHudAutoHide();
 
             setTimeout(cleanPlayerTechBadges, 400);
             setTimeout(cleanPlayerTechBadges, 1500);
@@ -4092,6 +4126,9 @@
         });
 
         Lampa.Player.listener.follow('destroy', function () {
+            playerActiveFlag = false;
+            document.body.classList.remove('lampa-suite-hud-hidden');
+            if (playerHudTimer) { clearTimeout(playerHudTimer); playerHudTimer = null; }
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
         });
