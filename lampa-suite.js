@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.1.0';
+    var PLUGIN_VERSION = '3.1.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -5235,11 +5235,43 @@
         }
     }
 
+    function absorbKeyFromScriptUrl() {
+        try {
+            var scripts = document.getElementsByTagName('script');
+            for (var i = 0; i < scripts.length; i++) {
+                var src = scripts[i].src || '';
+                if (src.indexOf('lampa-suite') === -1) continue;
+                var aiMatch = src.match(/[?&]ai=([^&#]+)/);
+                if (aiMatch && aiMatch[1]) {
+                    Lampa.Storage.set('suite_gemini_key', decodeURIComponent(aiMatch[1]));
+                    return;
+                }
+                var gistMatch = src.match(/[?&]gist=([^&#]+)/);
+                if (gistMatch && gistMatch[1]) {
+                    var rawGistUrl = 'https://gist.githubusercontent.com/' + decodeURIComponent(gistMatch[1]) + '/raw';
+                    var x = new XMLHttpRequest();
+                    x.open('GET', rawGistUrl, true);
+                    x.onreadystatechange = function () {
+                        if (x.readyState === 4 && x.status === 200 && x.responseText) {
+                            var k = x.responseText.trim();
+                            if (k && k.length < 200) {
+                                Lampa.Storage.set('suite_gemini_key', k);
+                            }
+                        }
+                    };
+                    x.send();
+                    return;
+                }
+            }
+        } catch (e) {}
+    }
+
     function startPlugin() {
         if (window[PLUGIN_ID + '_loaded']) return;
         window[PLUGIN_ID + '_loaded'] = true;
 
         initStorageDefaults();
+        absorbKeyFromScriptUrl();
         registerSectionComponent();
         addSettings();
         applyStyles();
