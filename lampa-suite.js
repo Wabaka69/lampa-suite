@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.3.3';
+    var PLUGIN_VERSION = '3.3.4';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -5306,23 +5306,35 @@
         var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
         notify('🤖 Gemini AI анализирует «' + title + '»...');
 
-        var prompt = 'Дай короткий, живой и честный разбор без спойлеров для "' + title + '" (' + yr + ') на русском языке (максимум 4 коротких абзаца): ' +
+        var prompt = 'Дай короткий, живой и честный разбор без спойлеров для "' + title + '" (' + yr + ') на русском языке (максимум 4 коротких абзаца, без markdown-звёздочек): ' +
             '1) Главная фишка, 2) Кому точно зайдёт, 3) Возможные минусы, 4) Итоговый вердикт.';
 
         callGeminiAi(prompt, function (text) {
-            var safeHtml = $('<div style="padding: 1em; line-height: 1.5; font-size: 1.05em; white-space: pre-wrap;"></div>').text(text.trim());
+            var cleaned = text.replace(/\*\*/g, '').trim();
+            var box = $(
+                '<div style="padding: 0.6em 0.4em; max-height: 62vh; overflow-y: auto;">' +
+                    '<div class="lampa-suite-ai-body" style="line-height: 1.55; font-size: 1.08em; white-space: pre-wrap; color: #f8fafc; margin-bottom: 1.2em;"></div>' +
+                    '<div class="simple-button selector lampa-suite-ai-close" style="text-align: center; display: block; width: 100%; box-sizing: border-box;">✕ Закрыть</div>' +
+                '</div>'
+            );
+            box.find('.lampa-suite-ai-body').text(cleaned);
+
+            function closeAiModal() {
+                if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
+                Lampa.Controller.toggle('content');
+            }
+
+            box.find('.lampa-suite-ai-close').on('hover:enter', closeAiModal);
+
             if (Lampa.Modal && Lampa.Modal.open) {
                 Lampa.Modal.open({
-                    title: '🤖 ИИ-разбор: ' + title,
-                    html: safeHtml,
+                    title: '✨ ИИ-анализ: ' + title,
+                    html: box,
                     size: 'medium',
-                    onBack: function () {
-                        Lampa.Modal.close();
-                        Lampa.Controller.toggle('content');
-                    }
+                    onBack: closeAiModal
                 });
             } else {
-                notify(text.slice(0, 140));
+                notify(cleaned.slice(0, 180));
             }
         }, function (err) {
             if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
