@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.3.4';
+    var PLUGIN_VERSION = '3.4.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -69,6 +69,7 @@
         suite_anti_stall: true,
         suite_menu_ambient: false,
         suite_ui_sounds: false,
+        suite_color_keys: true,
         suite_next_ep_countdown: true,
         suite_screensaver: '0',
         suite_binge_limit: '0',
@@ -2253,19 +2254,37 @@
         var blText = isBlacklisted(movie.id) ? '✅ Убрать из Чёрного списка' : '🚫 В Чёрный список (Не предлагать)';
         var existingNote = getNotes()[movie.id] || '';
 
+        var suiteItems = [
+            { title: '🤖 Спросить ИИ об этом фильме (без спойлеров)', subtitle: 'Главная фишка, кому зайдёт, вердикт Gemini AI', act: 'ai_review' }
+        ];
+        if (isTv) {
+            suiteItems.push({
+                title: '📖 Вспомнить прошлые сезоны (ИИ-пересказ)',
+                subtitle: 'Кратко напомнить сюжет без спойлеров к новому сезону',
+                act: 'ai_recap'
+            });
+        }
+        suiteItems.push({
+            title: '🧩 Объяснить концовку (ИИ — СПОЙЛЕРЫ!)',
+            subtitle: 'Разбор смысла финала после просмотра',
+            act: 'ai_ending'
+        });
+        suiteItems.push({ title: '🧭 Кино-компас (Франшиза, Студия, Режиссёр, Похожие)', act: 'compass' });
+        suiteItems.push({ title: '📂 Добавить / убрать в Мои папки', act: 'folders' });
+        suiteItems.push({ title: '📝 Личная заметка', subtitle: existingNote ? 'Текущая: ' + existingNote : 'Добавить пометку к фильму', act: 'note' });
+        suiteItems.push({ title: blText, act: 'blacklist' });
+        suiteItems.push({ title: '📱 QR-код для телефона', subtitle: 'Открыть на телефоне или скинуть другу', act: 'qr' });
+
         Lampa.Select.show({
             title: '⚡ Lampa Suite — ' + title,
-            items: [
-                { title: '🤖 Спросить ИИ об этом фильме (без спойлеров)', subtitle: 'Главная фишка, кому зайдёт, вердикт Gemini AI', act: 'ai_review' },
-                { title: '🧭 Кино-компас (Франшиза, Студия, Режиссёр, Похожие)', act: 'compass' },
-                { title: '📂 Добавить / убрать в Мои папки', act: 'folders' },
-                { title: '📝 Личная заметка', subtitle: existingNote ? 'Текущая: ' + existingNote : 'Добавить пометку к фильму', act: 'note' },
-                { title: blText, act: 'blacklist' },
-                { title: '📱 QR-код для телефона', subtitle: 'Открыть на телефоне или скинуть другу', act: 'qr' }
-            ],
+            items: suiteItems,
             onSelect: function (sel) {
                 if (sel.act === 'ai_review') {
                     openAiCardReview(movie);
+                } else if (sel.act === 'ai_recap') {
+                    openAiSeasonRecap(movie);
+                } else if (sel.act === 'ai_ending') {
+                    openAiEndingExplainer(movie);
                 } else if (sel.act === 'compass') {
                     openMovieCompass(movie, isTv);
                 } else if (sel.act === 'folders') {
@@ -3567,22 +3586,7 @@
                     '</svg>' +
                 '</div>'
             );
-            aiHeadBtn.on('hover:enter', function () {
-                Lampa.Select.show({
-                    title: '✨ ИИ-Поиск (Gemini AI)',
-                    items: [
-                        { title: '🤖 Подобрать по смыслу / описанию', subtitle: 'Например: «мрачное аниме где гг скрывает силу»', act: 'advisor' },
-                        { title: '🔍 Найти фильм по сюжету / сцене', subtitle: 'Опишите, что помните — ИИ угадает название', act: 'plot' }
-                    ],
-                    onSelect: function (sel) {
-                        if (sel.act === 'advisor') openAiAdvisor();
-                        else openAiPlotFinder();
-                    },
-                    onBack: function () {
-                        Lampa.Controller.toggle('content');
-                    }
-                });
-            });
+            aiHeadBtn.on('hover:enter', openAiSearchHub);
 
             headActions.prepend(sleepBtn);
             headActions.prepend(hubBtn);
@@ -4002,6 +4006,12 @@
             param: { name: 'suite_menu_ambient', type: 'trigger', default: DEFAULTS.suite_menu_ambient },
             field: { name: '🔊 Фоновый эмбиент меню (PS5 Vibes)', description: 'Мягкий атмосферный фон в меню, затухает при запуске фильма' },
             onChange: syncMenuAmbientAudio
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_color_keys', type: 'trigger', default: DEFAULTS.suite_color_keys },
+            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ИИ-поиск • Зелёная: Аниме • Жёлтая: Дорамы • Синяя: Quick Hub' }
         });
 
         Lampa.SettingsApi.addParam({
@@ -5301,6 +5311,143 @@
         });
     }
 
+    function showAiTextModal(modalTitle, rawText) {
+        var cleaned = String(rawText || '').replace(/\*\*/g, '').trim();
+        var box = $(
+            '<div style="padding: 0.6em 0.4em; max-height: 62vh; overflow-y: auto;">' +
+                '<div class="lampa-suite-ai-body" style="line-height: 1.55; font-size: 1.08em; white-space: pre-wrap; color: #f8fafc; margin-bottom: 1.2em;"></div>' +
+                '<div class="simple-button selector lampa-suite-ai-close" style="text-align: center; display: block; width: 100%; box-sizing: border-box;">✕ Закрыть</div>' +
+            '</div>'
+        );
+        box.find('.lampa-suite-ai-body').text(cleaned);
+
+        function closeAiModal() {
+            if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
+            Lampa.Controller.toggle('content');
+        }
+
+        box.find('.lampa-suite-ai-close').on('hover:enter', closeAiModal);
+
+        if (Lampa.Modal && Lampa.Modal.open) {
+            Lampa.Modal.open({
+                title: modalTitle,
+                html: box,
+                size: 'medium',
+                onBack: closeAiModal
+            });
+        } else {
+            notify(cleaned.slice(0, 180));
+        }
+    }
+
+    function openAiSearchHub() {
+        Lampa.Select.show({
+            title: '✨ ИИ-Поиск и Подбор (Gemini AI)',
+            items: [
+                { title: '🎯 ИИ-Подборка строго под мой вкус', subtitle: 'Анализирует твою Историю/Избранное → 5 скрытых шедевров', act: 'taste' },
+                { title: '🤖 Подобрать по смыслу / описанию', subtitle: 'Например: «мрачное аниме где гг скрывает силу»', act: 'advisor' },
+                { title: '🔍 Найти фильм по сюжету / сцене', subtitle: 'Опишите, что помните — ИИ угадает название', act: 'plot' }
+            ],
+            onSelect: function (sel) {
+                if (sel.act === 'taste') openAiPersonalCurator();
+                else if (sel.act === 'advisor') openAiAdvisor();
+                else openAiPlotFinder();
+            },
+            onBack: function () {
+                Lampa.Controller.toggle('content');
+            }
+        });
+    }
+
+    function openAiPersonalCurator() {
+        var list = getContinueWatchingList('all');
+        if (!list.length) {
+            var fav = Lampa.Storage.get('favorite', {});
+            list = (fav && Array.isArray(fav.card)) ? fav.card.slice(0, 10) : [];
+        }
+        if (!list.length) {
+            notify('Сначала посмотрите или добавьте в Избранное хотя бы пару фильмов/аниме');
+            return;
+        }
+        var titles = list.slice(0, 10).map(function (c) {
+            return (c.title || c.name || '') + ' (' + (c.release_date || c.first_air_date || '').slice(0, 4) + ')';
+        }).join(', ');
+
+        notify('🎯 Gemini AI изучает твой вкус и ищет 5 шедевров...');
+        var prompt = 'Вот последние фильмы, сериалы и аниме, которые смотрел пользователь: ' + titles + '. ' +
+            'На основе этого вкуса подбери ровно 5 сильных, но НЕ очевидных рекомендаций (которых нет в списке выше). ' +
+            'Верни ТОЛЬКО валидный JSON-массив без markdown: ' +
+            '[{"title":"Русское название","search":"Original title for TMDB","media":"movie или tv","reason":"Почему точно зайдёт (до 90 символов)"}]';
+
+        callGeminiAi(prompt, function (text) {
+            var arr = parseAiJsonArray(text);
+            if (!arr || !arr.length) {
+                notify('Не удалось разобрать ответ ИИ, попробуйте снова');
+                return;
+            }
+            var items = arr.map(function (it, idx) {
+                return {
+                    title: (idx + 1) + '. ' + (it.title || it.search),
+                    subtitle: it.reason || '',
+                    aiItem: it
+                };
+            });
+            Lampa.Select.show({
+                title: '🎯 ИИ-Подборка под твой вкус',
+                items: items,
+                onSelect: function (sel) { openAiPickedTitle(sel.aiItem); },
+                onBack: function () { Lampa.Controller.toggle('content'); }
+            });
+        }, function (err) {
+            if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+        });
+    }
+
+    function openAiSeasonRecap(movie) {
+        var title = movie.title || movie.name || '';
+        var seasons = movie.number_of_seasons || 1;
+        notify('📖 Gemini AI готовит пересказ «' + title + '»...');
+
+        var prompt = 'Сделай краткий, понятный и увлекательный пересказ основных событий сериала/аниме "' + title + '" ' +
+            '(всего сезонов: ' + seasons + '), чтобы зритель вспомнил сюжет перед продолжением просмотра. ' +
+            'Без спойлеров к самому последнему сезону, без markdown-звёздочек, 4 коротких абзаца на русском языке.';
+
+        callGeminiAi(prompt, function (text) {
+            showAiTextModal('📖 Пересказ: ' + title, text);
+        }, function (err) {
+            if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+        });
+    }
+
+    function openAiEndingExplainer(movie) {
+        var title = movie.title || movie.name || '';
+        var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+
+        Lampa.Select.show({
+            title: '⚠️ Осторожно: СПОЙЛЕРЫ!',
+            items: [
+                { title: '🧩 Да, я уже смотрел — объяснить концовку', go: true },
+                { title: '← Отмена', go: false }
+            ],
+            onSelect: function (sel) {
+                if (!sel.go) {
+                    Lampa.Controller.toggle('content');
+                    return;
+                }
+                notify('🧩 Gemini AI разбирает финал «' + title + '»...');
+                var prompt = 'Объясни подробно, но ёмко смысл концовки фильма/сериала/аниме "' + title + '" (' + yr + ') на русском языке. ' +
+                    'Разбери главные детали и скрытый смысл финала (без markdown-звёздочек, 4 коротких абзаца).';
+
+                callGeminiAi(prompt, function (text) {
+                    showAiTextModal('🧩 Разбор финала: ' + title, text);
+                }, function (err) {
+                    if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+                });
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
+
     function openAiCardReview(movie) {
         var title = movie.title || movie.name || '';
         var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
@@ -5310,32 +5457,7 @@
             '1) Главная фишка, 2) Кому точно зайдёт, 3) Возможные минусы, 4) Итоговый вердикт.';
 
         callGeminiAi(prompt, function (text) {
-            var cleaned = text.replace(/\*\*/g, '').trim();
-            var box = $(
-                '<div style="padding: 0.6em 0.4em; max-height: 62vh; overflow-y: auto;">' +
-                    '<div class="lampa-suite-ai-body" style="line-height: 1.55; font-size: 1.08em; white-space: pre-wrap; color: #f8fafc; margin-bottom: 1.2em;"></div>' +
-                    '<div class="simple-button selector lampa-suite-ai-close" style="text-align: center; display: block; width: 100%; box-sizing: border-box;">✕ Закрыть</div>' +
-                '</div>'
-            );
-            box.find('.lampa-suite-ai-body').text(cleaned);
-
-            function closeAiModal() {
-                if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
-                Lampa.Controller.toggle('content');
-            }
-
-            box.find('.lampa-suite-ai-close').on('hover:enter', closeAiModal);
-
-            if (Lampa.Modal && Lampa.Modal.open) {
-                Lampa.Modal.open({
-                    title: '✨ ИИ-анализ: ' + title,
-                    html: box,
-                    size: 'medium',
-                    onBack: closeAiModal
-                });
-            } else {
-                notify(cleaned.slice(0, 180));
-            }
+            showAiTextModal('✨ ИИ-анализ: ' + title, text);
         }, function (err) {
             if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
         });
@@ -5430,6 +5552,23 @@
             else if (code === 37 || code === 38 || code === 39 || code === 40) playTactileClick(false);
             if (getSetting('suite_menu_ambient') && !playerActiveFlag && !ambientOscs.length) {
                 syncMenuAmbientAudio();
+            }
+
+            // Цветные кнопки пульта Hisense (403 Красная, 404 Зелёная, 405 Жёлтая, 406 Синяя)
+            if (getSetting('suite_color_keys') && !playerActiveFlag && !$('.modal').length && !$('.selectbox').length) {
+                if (code === 403) {
+                    e.preventDefault();
+                    openAiSearchHub();
+                } else if (code === 404) {
+                    e.preventDefault();
+                    openSuiteSection('anime');
+                } else if (code === 405) {
+                    e.preventDefault();
+                    openSuiteSection('dorama');
+                } else if (code === 406) {
+                    e.preventDefault();
+                    openQuickHub();
+                }
             }
         }, true);
 
