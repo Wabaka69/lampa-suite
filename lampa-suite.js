@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.4.0';
+    var PLUGIN_VERSION = '3.5.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -30,6 +30,7 @@
         suite_clean_menu: true,
         suite_home_tiles: true,
         suite_rating_traffic: true,
+        suite_ongoing_badges: true,
         suite_theme: 'default',
         suite_accent: 'default',
         suite_custom_accent: '',
@@ -1046,6 +1047,7 @@
         css.push('.lampa-rate-green { color: #34d399 !important; border-color: #10b981 !important; }');
         css.push('.lampa-rate-yellow { color: #facc15 !important; border-color: #eab308 !important; }');
         css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
+        css.push('.lampa-suite-ep-badge { position: absolute; left: 0.45em; bottom: 0.45em; right: 0.45em; background: rgba(12, 14, 22, 0.9); border: 1px solid rgba(255, 77, 141, 0.55); color: #ffe4ee; font-size: 0.72em; font-weight: 700; padding: 0.22em 0.5em; border-radius: 8px; text-align: center; z-index: 4; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
         css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 4; display: none; }');
         css.push('body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info, body.lampa-suite-hud-hidden #lampa-suite-pause-dim { opacity: 0 !important; visibility: hidden !important; background: transparent !important; }');
         css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
@@ -3920,6 +3922,12 @@
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
+            param: { name: 'suite_ongoing_badges', type: 'trigger', default: DEFAULTS.suite_ongoing_badges },
+            field: { name: 'Бейджи онгоингов на карточках (Аниме/Сериалы)', description: 'Показывает «8 из 12 • 28 дек» если сериал ещё выходит (для вышедших скрыто)' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
             param: { name: 'suite_rating_traffic', type: 'trigger', default: DEFAULTS.suite_rating_traffic },
             field: { name: 'Рейтинг-светофор на постерах', description: 'Золотой (8+), зелёный (7+), жёлтый (6+), красный (<6)' },
             onChange: colorizeAllRatings
@@ -4220,6 +4228,122 @@
         );
     }
 
+    // --- БЕЙДЖИ ОНГОИНГОВ НА КАРТОЧКАХ АНИМЕ И СЕРИАЛОВ («8 из 12 • 28 дек») ---
+    var tvOngoingCache = {};
+    var tvOngoingQueue = [];
+    var tvOngoingActive = 0;
+
+    function formatShortRuDate(isoDate) {
+        if (!isoDate) return '';
+        var today = getTodayIso();
+        if (isoDate === today) return 'Сегодня';
+        var diff = Math.round((new Date(isoDate).getTime() - new Date(today).getTime()) / 86400000);
+        if (diff === 1) return 'Завтра';
+        var parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        var months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+        var mIdx = parseInt(parts[1], 10) - 1;
+        return parseInt(parts[2], 10) + ' ' + (months[mIdx] || parts[1]);
+    }
+
+    function computeOngoingLabel(info) {
+        if (!info) return '';
+        var status = info.status || '';
+        // Если сериал/аниме уже полностью вышел или отменён — ничего не пишем
+        if (status === 'Ended' || status === 'Canceled') return '';
+
+        var nextEp = info.next_episode_to_air;
+        var lastEp = info.last_episode_to_air;
+        if (!nextEp && status !== 'Returning Series') return '';
+
+        var aired = lastEp && lastEp.episode_number ? lastEp.episode_number : 0;
+        var curSeasonNum = (lastEp && lastEp.season_number) || (nextEp && nextEp.season_number) || 1;
+        var total = 0;
+        if (Array.isArray(info.seasons)) {
+            for (var i = 0; i < info.seasons.length; i++) {
+                if (info.seasons[i].season_number === curSeasonNum && info.seasons[i].episode_count) {
+                    total = info.seasons[i].episode_count;
+                    break;
+                }
+            }
+        }
+
+        // Если все серии сезона уже вышли и следующей серии нет — ничего не пишем
+        if (!nextEp && total > 0 && aired >= total) return '';
+
+        var parts = [];
+        if (aired > 0 && total > 0 && total >= aired) {
+            parts.push(aired + ' из ' + total);
+        } else if (aired > 0) {
+            parts.push(aired + ' сер.');
+        }
+
+        if (nextEp && nextEp.air_date) {
+            parts.push(formatShortRuDate(nextEp.air_date));
+        }
+
+        return parts.join(' • ');
+    }
+
+    function pumpOngoingQueue() {
+        while (tvOngoingActive < 3 && tvOngoingQueue.length) {
+            var task = tvOngoingQueue.shift();
+            if (tvOngoingCache.hasOwnProperty(task.id)) {
+                applyOngoingBadgeToEl(task.el, tvOngoingCache[task.id]);
+                continue;
+            }
+            tvOngoingActive++;
+            (function (t) {
+                fetchTmdb(
+                    'tv/' + t.id,
+                    null,
+                    function (info) {
+                        var lbl = computeOngoingLabel(info);
+                        tvOngoingCache[t.id] = lbl;
+                        applyOngoingBadgeToEl(t.el, lbl);
+                        tvOngoingActive--;
+                        pumpOngoingQueue();
+                    },
+                    function () {
+                        tvOngoingCache[t.id] = '';
+                        tvOngoingActive--;
+                        pumpOngoingQueue();
+                    }
+                );
+            })(task);
+        }
+    }
+
+    function applyOngoingBadgeToEl(cardEl, label) {
+        if (!label || !cardEl || !cardEl.parentNode) return;
+        var view = cardEl.querySelector('.card__view');
+        if (!view || view.querySelector('.lampa-suite-ep-badge')) return;
+        var b = document.createElement('div');
+        b.className = 'lampa-suite-ep-badge';
+        b.textContent = label;
+        view.appendChild(b);
+    }
+
+    function scanCardsForOngoingBadges() {
+        if (!getSetting('suite_ongoing_badges')) return;
+        var cards = document.querySelectorAll('.card:not(.lampa-suite-more-card):not([data-suite-ep-checked])');
+        for (var i = 0; i < cards.length; i++) {
+            var el = cards[i];
+            el.setAttribute('data-suite-ep-checked', '1');
+            var data = $(el).data('item') || el.card_data || null;
+            if (!data || !data.id) continue;
+            var isTv = !!(data.first_air_date || data.number_of_seasons || (data.name && !data.title));
+            if (!isTv) continue;
+
+            if (tvOngoingCache.hasOwnProperty(data.id)) {
+                applyOngoingBadgeToEl(el, tvOngoingCache[data.id]);
+            } else {
+                tvOngoingQueue.push({ id: data.id, el: el });
+            }
+        }
+        pumpOngoingQueue();
+    }
+
     // --- РЕЙТИНГ-СВЕТОФОР НА ПОСТЕРАХ ---
     var ratingTimer = null;
     function colorizeAllRatings() {
@@ -4236,12 +4360,13 @@
             else if (val >= 6.0) el.classList.add('lampa-rate-yellow');
             else el.classList.add('lampa-rate-red');
         }
+        scanCardsForOngoingBadges();
     }
 
     function initRatingTrafficLight() {
         if (!window.MutationObserver) return;
         var obs = new MutationObserver(function () {
-            if (!getSetting('suite_rating_traffic')) return;
+            if (!getSetting('suite_rating_traffic') && !getSetting('suite_ongoing_badges')) return;
             if (ratingTimer) clearTimeout(ratingTimer);
             ratingTimer = setTimeout(colorizeAllRatings, 220);
         });
