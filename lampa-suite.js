@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '2.8.0';
+    var PLUGIN_VERSION = '2.8.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -1037,8 +1037,8 @@
         css.push('.lampa-rate-green { color: #34d399 !important; border-color: #10b981 !important; }');
         css.push('.lampa-rate-yellow { color: #facc15 !important; border-color: #eab308 !important; }');
         css.push('.lampa-rate-red { color: #f87171 !important; border-color: #ef4444 !important; }');
-        css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); pointer-events: none; z-index: 4; display: none; }');
-        css.push('body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info { opacity: 0 !important; }');
+        css.push('#lampa-suite-pause-dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 4; display: none; }');
+        css.push('body.lampa-suite-hud-hidden .player-panel, body.lampa-suite-hud-hidden .player-info, body.lampa-suite-hud-hidden #lampa-suite-pause-dim { opacity: 0 !important; visibility: hidden !important; background: transparent !important; }');
         css.push('#lampa-suite-next-toast { position: fixed; right: 2.2em; bottom: 6.5em; background: rgba(15, 17, 26, 0.94); border: 1.5px solid #ff4d8d; border-radius: 16px; padding: 0.85em 1.25em; color: #fff; z-index: 9999; font-weight: 700; display: none; }');
         css.push('#lampa-suite-screensaver { position: fixed; inset: 0; background: #000; z-index: 999999; display: none; background-size: cover; background-position: center; }');
         css.push('.lampa-ss-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.82) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 3em 4em; }');
@@ -4022,6 +4022,7 @@
         playerHudTimer = setTimeout(function () {
             if (!playerActiveFlag || !getSetting('suite_player_autohide')) return;
             document.body.classList.add('lampa-suite-hud-hidden');
+            if (pauseDimEl) pauseDimEl.style.display = 'none';
         }, 5000);
     }
 
