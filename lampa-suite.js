@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.3.1';
+    var PLUGIN_VERSION = '3.3.2';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -5125,14 +5125,15 @@
             return;
         }
 
-        function sendReq(useQueryParam) {
-            var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' + (useQueryParam ? ('?key=' + encodeURIComponent(apiKey)) : '');
+        var models = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+
+        function sendReq(modelIdx) {
+            var modelName = models[modelIdx] || models[0];
+            var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent';
             var xhr = new XMLHttpRequest();
             xhr.open('POST', url, true);
             xhr.setRequestHeader('Content-Type', 'application/json');
-            if (!useQueryParam) {
-                xhr.setRequestHeader('x-goog-api-key', apiKey);
-            }
+            xhr.setRequestHeader('x-goog-api-key', apiKey);
             xhr.timeout = 20000;
 
             xhr.onreadystatechange = function () {
@@ -5149,8 +5150,8 @@
                     } catch (e) {
                         if (onError) onError('parse');
                     }
-                } else if (!useQueryParam && (xhr.status === 401 || xhr.status === 403)) {
-                    sendReq(true);
+                } else if ((xhr.status === 404 || xhr.status === 429) && modelIdx + 1 < models.length) {
+                    sendReq(modelIdx + 1);
                 } else {
                     var keyHint = apiKey.slice(0, 6) + '...' + apiKey.slice(-4) + ' (len ' + apiKey.length + ')';
                     var errDetail = 'HTTP ' + xhr.status + ' [' + keyHint + ']';
@@ -5172,7 +5173,7 @@
             xhr.send(body);
         }
 
-        sendReq(false);
+        sendReq(0);
     }
 
     function parseAiJsonArray(rawText) {
