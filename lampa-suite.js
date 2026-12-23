@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.6.0';
+    var PLUGIN_VERSION = '3.7.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -3606,10 +3606,27 @@
     }
 
     // =========================================================================
-    // НАСТРОЙКИ В LAMPA
+    // НАСТРОЙКИ В LAMPA (6 ЛОГИЧНЫХ ПОДРАЗДЕЛОВ — БЕЗ БЕСКОНЕЧНОЙ ПРОКРУТКИ)
     // =========================================================================
     function addSettings() {
         if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+
+        var SUB_UI = PLUGIN_ID + '_ui';
+        var SUB_PLAYER = PLUGIN_ID + '_player';
+        var SUB_CARDS = PLUGIN_ID + '_cards';
+        var SUB_AI = PLUGIN_ID + '_ai';
+        var SUB_MODULES = PLUGIN_ID + '_modules';
+        var SUB_SYSTEM = PLUGIN_ID + '_system';
+
+        function openSubSettings(subId) {
+            if (Lampa.Settings && Lampa.Settings.create) {
+                Lampa.Settings.create(subId, {
+                    onBack: function () {
+                        Lampa.Settings.create(PLUGIN_ID);
+                    }
+                });
+            }
+        }
 
         Lampa.SettingsApi.addComponent({
             component: PLUGIN_ID,
@@ -3617,51 +3634,54 @@
             icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
         });
 
-        // --- МОДУЛИ ---
+        // --- ГЛАВНОЕ МЕНЮ НАСТРОЕК (ТОЛЬКО 6 КАТЕГОРИЙ!) ---
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_ui', type: 'trigger', default: DEFAULTS.suite_mod_ui },
-            field: { name: 'Модуль 1: Интерфейс, темы и Zen-режим', description: 'Темы, акценты, диммер, редактор меню и свой CSS' },
-            onChange: applyStyles
+            param: { name: 'suite_cat_ui', type: 'button' },
+            field: { name: '🎨 Интерфейс и Оболочка', description: 'TOKYO+, темы, акценты, скругление, шрифт, диммер, Zen и меню' },
+            onChange: function () { openSubSettings(SUB_UI); }
         });
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_collections', type: 'trigger', default: DEFAULTS.suite_mod_collections },
-            field: { name: 'Модуль 2: Подборки (Аниме, Дорамы, Катастрофы, Страны)', description: 'Раздел «Подборки» + сортировки + Mood Picker + Конструктор' },
-            onChange: syncMenuAndHeader
+            param: { name: 'suite_cat_player', type: 'button' },
+            field: { name: '🎬 Плеер, Звук и Картинка', description: 'Скин плеера, пресеты видео, звук, автоскрытие, анти-зависание' },
+            onChange: function () { openSubSettings(SUB_PLAYER); }
         });
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_games', type: 'trigger', default: DEFAULTS.suite_mod_games },
-            field: { name: 'Модуль 3: Кино-рулетка, Баттл, Тиндер и Слепой выбор', description: 'Раздел «Кино-рулетка» в левом меню + Фильм дня' },
-            onChange: syncMenuAndHeader
+            param: { name: 'suite_cat_cards', type: 'button' },
+            field: { name: '🃏 Карточки и Каталог', description: 'Кнопки карточки, логотипы, бейджи онгоингов, светофор, антиспойлер' },
+            onChange: function () { openSubSettings(SUB_CARDS); }
         });
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_card_info', type: 'trigger', default: DEFAULTS.suite_mod_card_info },
-            field: { name: 'Модуль 4: Умная карточка 2.0', description: 'Логотипы, время окончания, Компас, заметки, QR, антиспойлер' }
+            param: { name: 'suite_cat_ai', type: 'button' },
+            field: { name: '🤖 ИИ (Gemini AI)', description: 'Ввод и проверка API-ключа, ИИ-поиск, подборка под вкус' },
+            onChange: function () { openSubSettings(SUB_AI); }
         });
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_personal', type: 'trigger', default: DEFAULTS.suite_mod_personal },
-            field: { name: 'Модуль 5: Мои папки, Календарь, Радар и Ачивки', description: 'Пользовательские списки, выход серий и статистика' },
-            onChange: syncMenuAndHeader
+            param: { name: 'suite_cat_modules', type: 'button' },
+            field: { name: '🎛️ Модули, Пульт и Звуки', description: 'Включение модулей, цветные кнопки пульта, эмбиент, скринсейвер, FPS' },
+            onChange: function () { openSubSettings(SUB_MODULES); }
         });
 
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
-            param: { name: 'suite_mod_tools', type: 'trigger', default: DEFAULTS.suite_mod_tools },
-            field: { name: 'Модуль 6: Quick Hub, Таймер сна и Бэкап', description: 'Кнопки молнии и луны в шапке, контроль марафона, FPS' },
-            onChange: function () { syncMenuAndHeader(); applyFpsCounter(); }
+            param: { name: 'suite_cat_system', type: 'button' },
+            field: { name: '💾 Бэкап, Quick Hub и Сброс', description: 'Экспорт/импорт JSON, очистка чёрного списка, сброс настроек' },
+            onChange: function () { openSubSettings(SUB_SYSTEM); }
         });
 
-        // --- НАСТРОЙКИ ИНТЕРФЕЙСА ---
+        // =====================================================================
+        // 1. ПОДРАЗДЕЛ: ИНТЕРФЕЙС И ОБОЛОЧКА
+        // =====================================================================
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_full_skin',
                 type: 'select',
@@ -3681,37 +3701,14 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: {
-                name: 'suite_player_skin',
-                type: 'select',
-                values: {
-                    tokyo: '🌸 TOKYO+ Player (Sakura Glass)',
-                    appletv: '🍎 Vision Player (Apple TV+ Minimal)',
-                    netflix: '🔴 Cinema+ Player (Netflix Pro)',
-                    off: 'Стандартный плеер Lampa'
-                },
-                default: DEFAULTS.suite_player_skin
-            },
-            field: { name: '🎬 Редизайн плеера (HUD)', description: 'Плавающая стеклянная панель, градиентный таймлайн и чистые кнопки' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_home_tiles', type: 'trigger', default: DEFAULTS.suite_home_tiles },
-            field: { name: 'Панель быстрых плиток на Главной', description: 'Ряд красивых плиток сверху Главной (Фильм дня, Кино-психолог, Аниме, Мультивселенные)' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_clean_menu', type: 'trigger', default: DEFAULTS.suite_clean_menu },
-            field: { name: 'Чистое меню (только Главная + Lampa Suite)', description: 'Убирает все лишние нативные вкладки Lampa из левого меню' },
+            field: { name: 'Чистое левое меню', description: 'Оставляет только Главную + пункты Lampa Suite' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_theme',
                 type: 'select',
@@ -3723,7 +3720,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_accent',
                 type: 'select',
@@ -3735,14 +3732,14 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_custom_accent', type: 'input', values: '', default: DEFAULTS.suite_custom_accent },
             field: { name: 'Свой HEX-цвет акцента', description: 'Например #ff5500 (оставьте пустым для пресета выше)' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_radius',
                 type: 'select',
@@ -3754,7 +3751,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_focus_style',
                 type: 'select',
@@ -3766,7 +3763,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_font_scale',
                 type: 'select',
@@ -3778,7 +3775,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: {
                 name: 'suite_dimmer',
                 type: 'select',
@@ -3790,192 +3787,69 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_auto_night', type: 'trigger', default: DEFAULTS.suite_auto_night },
             field: { name: 'Авто-ночной режим (22:00–07:00)', description: 'Автоматически включает OLED-тему и мягкий диммер ночью' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_glass_ui', type: 'trigger', default: DEFAULTS.suite_glass_ui },
-            field: { name: 'Эффект стекла (Glass UI)', description: 'Полупрозрачные шапка, меню и окна настроек' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_zen_mode', type: 'trigger', default: DEFAULTS.suite_zen_mode },
             field: { name: 'Zen-режим (Чистый экран)', description: 'Убирает лишние иконки шапки, часы и мелкие метки' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_hide_card_meta', type: 'trigger', default: DEFAULTS.suite_hide_card_meta },
             field: { name: 'Скрыть метки на постерах', description: 'Убирает рейтинг, возраст и тип с карточек' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_hide_clock', type: 'trigger', default: DEFAULTS.suite_hide_clock },
             field: { name: 'Скрыть часы в шапке', description: 'Убирает отображение времени в правом верхнем углу' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_reduce_motion', type: 'trigger', default: DEFAULTS.suite_reduce_motion },
-            field: { name: 'Режим без анимаций', description: 'Ускоряет отклик на слабых ТВ-приставках' },
+            field: { name: 'Режим без анимаций', description: 'Ускоряет отклик на слабых ТВ' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_hide_menu_releases', type: 'trigger', default: DEFAULTS.suite_hide_menu_releases },
-            field: { name: 'Меню: скрыть «Релизы»', description: 'Убирает пункт Релизы из левого меню' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_hide_menu_person', type: 'trigger', default: DEFAULTS.suite_hide_menu_person },
-            field: { name: 'Меню: скрыть «Персоны / Подписки»', description: 'Убирает Персоны и Подписки из левого меню' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_hide_menu_feed', type: 'trigger', default: DEFAULTS.suite_hide_menu_feed },
-            field: { name: 'Меню: скрыть «Лента / Торренты»', description: 'Убирает Ленту и Торренты из левого меню' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_UI,
             param: { name: 'suite_custom_css', type: 'input', values: '', default: DEFAULTS.suite_custom_css },
             field: { name: 'Произвольный CSS', description: 'Свои CSS-правила поверх интерфейса Lampa' },
             onChange: applyStyles
         });
 
-        // --- НАСТРОЙКИ КАРТОЧЕК И РАДАРА ---
+        // =====================================================================
+        // 2. ПОДРАЗДЕЛ: ПЛЕЕР, ЗВУК И КАРТИНКА
+        // =====================================================================
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_show_finish_time', type: 'trigger', default: DEFAULTS.suite_show_finish_time },
-            field: { name: 'Карточка: время окончания фильма', description: 'Показывать «Закончится в ЧЧ:ММ»' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_show_smart_badges', type: 'trigger', default: DEFAULTS.suite_show_smart_badges },
-            field: { name: 'Карточка: умные бейджи (ТОП, Новинка, Статус)', description: 'Золотой бейдж 8.0+, Новинка и статус сериала' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_show_logos', type: 'trigger', default: DEFAULTS.suite_show_logos },
-            field: { name: 'Карточка: PNG-логотипы фильмов (TMDB)', description: 'Подгружает официальный логотип вместо текстового названия' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_ambient_card', type: 'trigger', default: DEFAULTS.suite_ambient_card },
-            field: { name: 'Карточка: мягкая Ambient-подсветка', description: 'Кинотеатральный цветовой градиент на фоне карточки' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_antispoiler', type: 'trigger', default: DEFAULTS.suite_antispoiler },
-            field: { name: 'Карточка: антиспойлер для сериалов', description: 'Размывает описания и кадры серий до наведения' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_radar_on_start', type: 'trigger', default: DEFAULTS.suite_radar_on_start },
-            field: { name: 'Радар новинок при запуске', description: 'Уведомлять, если сегодня вышла новая серия сериала из Избранного' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_PLAYER,
             param: {
-                name: 'suite_binge_limit',
-                type: 'select',
-                values: { '0': 'Выключен', '2': '2 видео за вечер', '3': '3 видео за вечер', '4': '4 видео за вечер' },
-                default: DEFAULTS.suite_binge_limit
-            },
-            field: { name: 'Контроль марафона (Binge Guard)', description: 'Мягкое напоминание при превышении лимита серий за вечер' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_show_fps', type: 'trigger', default: DEFAULTS.suite_show_fps },
-            field: { name: 'Индикатор FPS (отладка на ТВ)', description: 'Показывает счётчик кадров в правом нижнем углу' },
-            onChange: applyFpsCounter
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_ongoing_badges', type: 'trigger', default: DEFAULTS.suite_ongoing_badges },
-            field: { name: 'Бейджи онгоингов на карточках (Аниме/Сериалы)', description: 'Показывает «8 из 12 • 28 дек» если сериал ещё выходит (для вышедших скрыто)' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_rating_traffic', type: 'trigger', default: DEFAULTS.suite_rating_traffic },
-            field: { name: 'Рейтинг-светофор на постерах', description: 'Золотой (8+), зелёный (7+), жёлтый (6+), красный (<6)' },
-            onChange: colorizeAllRatings
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_clean_card_buttons', type: 'trigger', default: DEFAULTS.suite_clean_card_buttons },
-            field: { name: 'Карточка: убрать лишние кнопки', description: 'Оставляет только кнопку просмотра (MODS), ИИ-анализ и Suite' },
-            onChange: applyStyles
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_card_trailer', type: 'trigger', default: DEFAULTS.suite_card_trailer },
-            field: { name: 'Карточка: кнопка «Трейлер»', description: 'Быстрый запуск официального трейлера из TMDB' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_player_clean_badges', type: 'trigger', default: DEFAULTS.suite_player_clean_badges },
-            field: { name: 'Плеер: умная очистка тех-бейджей', description: 'Сворачивает длинные строки качества в чистые теги 4K / HDR / DV' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_player_pause_dim', type: 'trigger', default: DEFAULTS.suite_player_pause_dim },
-            field: { name: 'Плеер: мягкое затемнение при паузе', description: 'Кинематографично затемняет кадр при постановке на паузу' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
-            field: { name: 'Плеер: автоскрытие панели через 5 сек', description: 'Само скрывает меню плеера и паузы при бездействии (возвращается любой кнопкой)' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: {
-                name: 'suite_audio_mode',
+                name: 'suite_player_skin',
                 type: 'select',
                 values: {
-                    night: '🌙 Ночной кинозал (Голос + Анти-взрывы)',
-                    voice: '🗣️ Усиление голоса (Voice Boost)',
-                    off: 'Выключен (оригинальный звук)'
+                    tokyo: '🌸 TOKYO+ Player (Sakura Glass)',
+                    appletv: '🍎 Vision Player (Apple TV+ Minimal)',
+                    netflix: '🔴 Cinema+ Player (Netflix Pro)',
+                    off: 'Стандартный плеер Lampa'
                 },
-                default: DEFAULTS.suite_audio_mode
+                default: DEFAULTS.suite_player_skin
             },
-            field: { name: '🎚️ Умный звук (Voice Boost + Анти-взрывы)', description: 'Вытягивает диалоги на передний план и прижимает громкие взрывы' }
+            field: { name: '🎬 Редизайн плеера (HUD)', description: 'Компактная док-панель, градиентный таймлайн и чистые кнопки' },
+            onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_PLAYER,
             param: {
                 name: 'suite_video_picture',
                 type: 'select',
@@ -3989,44 +3863,132 @@
                 default: DEFAULTS.suite_video_picture
             },
             field: { name: '🎨 Пресет картинки на видео', description: 'Цветокоррекция прямо поверх видео в плеере' },
+            onChange: function () { applyStyles(); applyInlineVideoPicture(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: {
+                name: 'suite_audio_mode',
+                type: 'select',
+                values: {
+                    night: '🌙 Ночной (Голос + Анти-взрывы)',
+                    voice: '🗣️ Усиление голоса (Voice Boost)',
+                    off: 'Выключен (оригинальный звук)'
+                },
+                default: DEFAULTS.suite_audio_mode
+            },
+            field: { name: '🎚️ Умный звук (DSP)', description: 'Работает на потоках с CORS; для остальных используйте «Чёткий голос» на ТВ' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
+            field: { name: 'Автоскрытие панели через 5 сек', description: 'Полностью скрывает панель плеера при бездействии' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_player_clean_badges', type: 'trigger', default: DEFAULTS.suite_player_clean_badges },
+            field: { name: 'Умная очистка тех-бейджей', description: 'Сворачивает длинные строки качества в чистые теги 4K / HDR / DV' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_player_pause_dim', type: 'trigger', default: DEFAULTS.suite_player_pause_dim },
+            field: { name: 'Мягкое затемнение при паузе', description: 'Затемняет кадр при постановке на паузу' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_anti_stall', type: 'trigger', default: DEFAULTS.suite_anti_stall },
+            field: { name: '⚡ Анти-зависание буфера', description: 'Подталкивает поток, если плеер замер на 8+ сек' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_next_ep_countdown', type: 'trigger', default: DEFAULTS.suite_next_ep_countdown },
+            field: { name: '«Следующая серия через 5 сек»', description: 'Обратный отсчёт в конце серии' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: {
+                name: 'suite_binge_limit',
+                type: 'select',
+                values: { '0': 'Выключен', '2': '2 видео за вечер', '3': '3 видео за вечер', '4': '4 видео за вечер' },
+                default: DEFAULTS.suite_binge_limit
+            },
+            field: { name: 'Контроль марафона (Binge Guard)', description: 'Напоминание при превышении лимита серий за вечер' }
+        });
+
+        // =====================================================================
+        // 3. ПОДРАЗДЕЛ: КАРТОЧКИ И КАТАЛОГ
+        // =====================================================================
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_clean_card_buttons', type: 'trigger', default: DEFAULTS.suite_clean_card_buttons },
+            field: { name: 'Убрать лишние кнопки в карточке', description: 'Оставляет только кнопку просмотра (MODS), ИИ-анализ и Suite' },
             onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_anti_stall', type: 'trigger', default: DEFAULTS.suite_anti_stall },
-            field: { name: '⚡ Анти-зависание буфера плеера', description: 'Автоматически подталкивает поток, если плеер замер на 8+ сек' }
+            component: SUB_CARDS,
+            param: { name: 'suite_show_finish_time', type: 'trigger', default: DEFAULTS.suite_show_finish_time },
+            field: { name: 'Время окончания фильма', description: 'Показывать «Закончится в ЧЧ:ММ»' }
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_CARDS,
+            param: { name: 'suite_show_smart_badges', type: 'trigger', default: DEFAULTS.suite_show_smart_badges },
+            field: { name: 'Умные бейджи (ТОП, Новинка, Статус)', description: 'Золотой бейдж 8.0+, Новинка и статус сериала' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
             param: { name: 'suite_card_verdict', type: 'trigger', default: DEFAULTS.suite_card_verdict },
-            field: { name: '🧪 Экспресс-вердикт в карточке', description: 'Показывает честный вердикт «Стоит ли смотреть?»' }
+            field: { name: '🧪 Экспресс-вердикт «Стоит ли смотреть?»', description: 'Честный вердикт прямо под рейтингом' }
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_menu_ambient', type: 'trigger', default: DEFAULTS.suite_menu_ambient },
-            field: { name: '🔊 Фоновый эмбиент меню (PS5 Vibes)', description: 'Мягкий атмосферный фон в меню, затухает при запуске фильма' },
-            onChange: syncMenuAmbientAudio
+            component: SUB_CARDS,
+            param: { name: 'suite_show_logos', type: 'trigger', default: DEFAULTS.suite_show_logos },
+            field: { name: 'PNG-логотипы фильмов (TMDB)', description: 'Официальный логотип вместо текстового названия' }
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_color_keys', type: 'trigger', default: DEFAULTS.suite_color_keys },
-            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ИИ-поиск • Зелёная: Аниме • Жёлтая: Дорамы • Синяя: Quick Hub' }
+            component: SUB_CARDS,
+            param: { name: 'suite_ongoing_badges', type: 'trigger', default: DEFAULTS.suite_ongoing_badges },
+            field: { name: 'Бейджи онгоингов («8 из 12 • 28 дек»)', description: 'На карточках Аниме/Сериалов, которые ещё выходят' }
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_ui_sounds', type: 'trigger', default: DEFAULTS.suite_ui_sounds },
-            field: { name: '🕹️ Тактильные звуки пульта (как на PS5)', description: 'Еле слышный мягкий клик при навигации по меню' }
+            component: SUB_CARDS,
+            param: { name: 'suite_rating_traffic', type: 'trigger', default: DEFAULTS.suite_rating_traffic },
+            field: { name: 'Рейтинг-светофор на постерах', description: 'Золотой (8+), зелёный (7+), жёлтый (6+), красный (<6)' },
+            onChange: colorizeAllRatings
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_CARDS,
+            param: { name: 'suite_antispoiler', type: 'trigger', default: DEFAULTS.suite_antispoiler },
+            field: { name: 'Антиспойлер для сериалов', description: 'Размывает описания и кадры серий до наведения' },
+            onChange: applyStyles
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_card_trailer', type: 'trigger', default: DEFAULTS.suite_card_trailer },
+            field: { name: 'Кнопка «Трейлер» в карточке', description: 'Быстрый запуск официального трейлера из TMDB' }
+        });
+
+        // =====================================================================
+        // 4. ПОДРАЗДЕЛ: ИИ (GEMINI AI)
+        // =====================================================================
+        Lampa.SettingsApi.addParam({
+            component: SUB_AI,
             param: { name: 'suite_gemini_key_btn', type: 'button' },
-            field: { name: '🤖 Ввести / Проверить Gemini API Key', description: 'Сохраняет ключ без искажений и сразу проверяет связь с Gemini' },
+            field: { name: '🔑 Ввести / Проверить Gemini API Key', description: 'Сохраняет ключ локально на ТВ и сразу проверяет связь' },
             onChange: function () {
                 var cur = String(getSetting('suite_gemini_key') || '');
                 if (!Lampa.Input || !Lampa.Input.edit) return;
@@ -4053,49 +4015,128 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
-            param: { name: 'suite_next_ep_countdown', type: 'trigger', default: DEFAULTS.suite_next_ep_countdown },
-            field: { name: 'Плеер: «Следующая серия через 5 сек»', description: 'Показывает обратный отсчёт в конце серии' }
+            component: SUB_AI,
+            param: { name: 'suite_ai_open_hub', type: 'button' },
+            field: { name: '✨ Открыть ИИ-Поиск и Подбор', description: 'Советник по описанию и поиск фильма по сюжету' },
+            onChange: openAiSearchHub
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_AI,
+            param: { name: 'suite_ai_open_taste', type: 'button' },
+            field: { name: '🎯 ИИ-Подборка под мой вкус', description: 'Анализирует историю просмотров и находит 5 скрытых хитов' },
+            onChange: openAiPersonalCurator
+        });
+
+        // =====================================================================
+        // 5. ПОДРАЗДЕЛ: МОДУЛИ, ПУЛЬТ И ЗВУКИ
+        // =====================================================================
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_color_keys', type: 'trigger', default: DEFAULTS.suite_color_keys },
+            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ИИ • Зелёная: Аниме • Жёлтая: Дорамы • Синяя: Quick Hub' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_menu_ambient', type: 'trigger', default: DEFAULTS.suite_menu_ambient },
+            field: { name: '🔊 Фоновый эмбиент меню (PS5 Vibes)', description: 'Мягкий атмосферный фон в меню, затухает при запуске видео' },
+            onChange: syncMenuAmbientAudio
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_ui_sounds', type: 'trigger', default: DEFAULTS.suite_ui_sounds },
+            field: { name: '🕹️ Тактильные звуки пульта', description: 'Мягкий клик при навигации по меню' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_radar_on_start', type: 'trigger', default: DEFAULTS.suite_radar_on_start },
+            field: { name: '📡 Радар новинок при запуске', description: 'Уведомлять о новых сериях сериалов из Избранного' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
             param: {
                 name: 'suite_screensaver',
                 type: 'select',
                 values: { '0': 'Выключен', '3': 'Через 3 минуты', '5': 'Через 5 минут', '10': 'Через 10 минут' },
                 default: DEFAULTS.suite_screensaver
             },
-            field: { name: '4K-Скринсейвер при простое', description: 'Слайд-шоу из 4K-фонов и крупные часы, когда пульт не трогают' },
+            field: { name: '4K-Скринсейвер при простое', description: 'Слайд-шоу из 4K-фонов и крупные часы' },
             onChange: resetScreensaverIdle
         });
 
-        // --- КНОПКИ ДЕЙСТВИЙ ---
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_MODULES,
+            param: { name: 'suite_show_fps', type: 'trigger', default: DEFAULTS.suite_show_fps },
+            field: { name: 'Индикатор FPS (отладка)', description: 'Счётчик кадров в правом нижнем углу' },
+            onChange: applyFpsCounter
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_mod_ui', type: 'trigger', default: DEFAULTS.suite_mod_ui },
+            field: { name: 'Модуль: Интерфейс и Оболочки', description: 'Вкл/Выкл все стили интерфейса' },
+            onChange: applyStyles
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_mod_collections', type: 'trigger', default: DEFAULTS.suite_mod_collections },
+            field: { name: 'Модуль: Разделы (Фильмы/Сериалы/Аниме/Дорамы/Подборки)', description: 'Вкл/Выкл каталоги в левом меню' },
+            onChange: syncMenuAndHeader
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_mod_games', type: 'trigger', default: DEFAULTS.suite_mod_games },
+            field: { name: 'Модуль: Рулетка, Психолог, Баттл, Тиндер', description: 'Вкл/Выкл раздел «Рулетка»' },
+            onChange: syncMenuAndHeader
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_mod_card_info', type: 'trigger', default: DEFAULTS.suite_mod_card_info },
+            field: { name: 'Модуль: Умная карточка 2.0', description: 'Вкл/Выкл улучшения на странице фильма' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_mod_tools', type: 'trigger', default: DEFAULTS.suite_mod_tools },
+            field: { name: 'Модуль: Кнопки шапки (ИИ, Quick Hub, Таймер сна)', description: 'Вкл/Выкл быстрые кнопки вверху' },
+            onChange: function () { syncMenuAndHeader(); applyFpsCounter(); }
+        });
+
+        // =====================================================================
+        // 6. ПОДРАЗДЕЛ: БЭКАП, QUICK HUB И СБРОС
+        // =====================================================================
+        Lampa.SettingsApi.addParam({
+            component: SUB_SYSTEM,
             param: { name: 'suite_btn_hub', type: 'button' },
             field: { name: '⚡ Открыть Quick Hub', description: 'Быстрый доступ ко всем функциям Lampa Suite' },
             onChange: openQuickHub
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_SYSTEM,
             param: { name: 'suite_btn_export', type: 'button' },
             field: { name: '💾 Экспорт бэкапа (JSON)', description: 'Сохранить настройки, папки, заметки и чёрный список' },
             onChange: exportBackup
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_SYSTEM,
             param: { name: 'suite_btn_import', type: 'button' },
-            field: { name: '📥 Импорт бэкапа (JSON)', description: 'Восстановить настройки Lampa Suite с другого устройства' },
+            field: { name: '📥 Импорт бэкапа (JSON)', description: 'Восстановить настройки с другого устройства' },
             onChange: importBackup
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_SYSTEM,
             param: { name: 'suite_btn_clear_bl', type: 'button' },
-            field: { name: '🧹 Очистить Чёрный список', description: 'Разрешить всем скрытым фильмам снова выпадать в рулетке' },
+            field: { name: '🧹 Очистить Чёрный список', description: 'Разрешить скрытым фильмам снова выпадать в рулетке' },
             onChange: function () {
                 Lampa.Storage.set(STORAGE_BLACKLIST, []);
                 notify('🧹 Чёрный список очищен');
@@ -4103,7 +4144,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-            component: PLUGIN_ID,
+            component: SUB_SYSTEM,
             param: { name: 'suite_reset_all', type: 'button' },
             field: { name: 'Сбросить все настройки', description: 'Вернуть все параметры Lampa Suite к стандартным' },
             onChange: resetAllSettings
