@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '3.2.0';
+    var PLUGIN_VERSION = '3.3.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -53,7 +53,8 @@
         suite_show_smart_badges: true,
         suite_card_verdict: true,
         suite_show_logos: true,
-        suite_card_trailer: true,
+        suite_card_trailer: false,
+        suite_clean_card_buttons: true,
         suite_antispoiler: false,
 
         // Модуль 5: Персональное
@@ -1075,6 +1076,12 @@
             css.push('.full-episode.focus .full-episode__overview, .full-episode:hover .full-episode__overview { filter: none; }');
             css.push('.full-episode__img img { filter: blur(8px); transition: filter 0.2s; }');
             css.push('.full-episode.focus .full-episode__img img { filter: none; }');
+        }
+
+        // Чистые кнопки в карточке (скрываем стандартный мусор: закладки, колокольчик, троеточие, трейлер, торрент — оставляем MODS + ИИ + Suite)
+        if (getSetting('suite_mod_card_info') && getSetting('suite_clean_card_buttons')) {
+            css.push('.full-start-new__buttons .button--book, .full-start-new__buttons .button--reaction, .full-start-new__buttons .button--subscribe, .full-start-new__buttons .button--options, .full-start-new__buttons .view--trailer, .full-start-new__buttons .view--torrent, .full-start-new__buttons .button--play { display: none !important; }');
+            css.push('.full-start__buttons .button--book, .full-start__buttons .button--reaction, .full-start__buttons .button--subscribe, .full-start__buttons .button--options, .full-start__buttons .view--trailer, .full-start__buttons .view--torrent, .full-start__buttons .button--play { display: none !important; }');
         }
 
         if (!getSetting('suite_mod_ui')) {
@@ -2464,6 +2471,21 @@
                     btnContainer.append(trBtn);
                 }
 
+                if (!btnContainer.find('.lampa-suite-ai-btn').length) {
+                    var aiBtn = $(
+                        '<div class="full-start__button selector lampa-suite-ai-btn">' +
+                            '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path>' +
+                            '</svg>' +
+                            '<span>ИИ-анализ</span>' +
+                        '</div>'
+                    );
+                    aiBtn.on('hover:enter', function () {
+                        openAiCardReview(movie);
+                    });
+                    btnContainer.append(aiBtn);
+                }
+
                 if (!btnContainer.find('.lampa-suite-card-btn').length) {
                     var suiteBtn = $(
                         '<div class="full-start__button selector lampa-suite-card-btn">' +
@@ -3538,8 +3560,33 @@
             );
             hubBtn.on('hover:enter', openQuickHub);
 
+            var aiHeadBtn = $(
+                '<div class="head__action selector lampa-suite-head-btn lampa-suite-ai-head-btn" title="ИИ-поиск по смыслу и сюжету">' +
+                    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path>' +
+                    '</svg>' +
+                '</div>'
+            );
+            aiHeadBtn.on('hover:enter', function () {
+                Lampa.Select.show({
+                    title: '✨ ИИ-Поиск (Gemini AI)',
+                    items: [
+                        { title: '🤖 Подобрать по смыслу / описанию', subtitle: 'Например: «мрачное аниме где гг скрывает силу»', act: 'advisor' },
+                        { title: '🔍 Найти фильм по сюжету / сцене', subtitle: 'Опишите, что помните — ИИ угадает название', act: 'plot' }
+                    ],
+                    onSelect: function (sel) {
+                        if (sel.act === 'advisor') openAiAdvisor();
+                        else openAiPlotFinder();
+                    },
+                    onBack: function () {
+                        Lampa.Controller.toggle('content');
+                    }
+                });
+            });
+
             headActions.prepend(sleepBtn);
             headActions.prepend(hubBtn);
+            headActions.prepend(aiHeadBtn);
             updateSleepIconState();
         }
     }
@@ -3872,6 +3919,13 @@
             param: { name: 'suite_rating_traffic', type: 'trigger', default: DEFAULTS.suite_rating_traffic },
             field: { name: 'Рейтинг-светофор на постерах', description: 'Золотой (8+), зелёный (7+), жёлтый (6+), красный (<6)' },
             onChange: colorizeAllRatings
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN_ID,
+            param: { name: 'suite_clean_card_buttons', type: 'trigger', default: DEFAULTS.suite_clean_card_buttons },
+            field: { name: 'Карточка: убрать лишние кнопки', description: 'Оставляет только кнопку просмотра (MODS), ИИ-анализ и Suite' },
+            onChange: applyStyles
         });
 
         Lampa.SettingsApi.addParam({
