@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.1.0';
+    var PLUGIN_VERSION = '4.2.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -13,6 +13,10 @@
     var STORAGE_STATS = 'lampa_suite_stats';
     var STORAGE_KW_CACHE = 'lampa_suite_kw_cache_v1';
     var STORAGE_BG_POOL = 'lampa_suite_bg_pool_v1';
+    var STORAGE_LIBRARY = 'lampa_suite_library_v1';
+    var STORAGE_SEARCH_HIST = 'lampa_suite_search_hist_v1';
+    var STORAGE_ANILIST_CACHE = 'lampa_suite_anilist_cache_v1';
+    var STORAGE_SEASON_CHECK = 'lampa_suite_season_check_ts';
     var MAOMAO_WINTER_BG_URL = 'https://wabaka69.github.io/lampa-suite/bg-maomao-winter.jpg';
 
     var ANIME_BG_SHOWS = [
@@ -42,6 +46,9 @@
         suite_clean_menu: true,
         suite_clean_header: true,
         suite_compact_cards: true,
+        suite_force_tmdb: true,
+        suite_hide_mods_tv_home: true,
+        suite_mods_tv_action: '',
         suite_bg_pack: 'all_winter',
         suite_bg_interval: '45',
         suite_bg_dim: 'mid',
@@ -73,6 +80,8 @@
         suite_show_smart_badges: true,
         suite_card_verdict: true,
         suite_show_logos: true,
+        suite_digital_badges: true,
+        suite_anilist_catalog: true,
         suite_card_trailer: false,
         suite_clean_card_buttons: true,
         suite_antispoiler: false,
@@ -86,6 +95,8 @@
         suite_player_autohide: true,
         suite_audio_mode: 'night',
         suite_video_picture: 'hdr',
+        suite_auto_picture: true,
+        suite_auto_status: true,
         suite_anti_stall: true,
         suite_menu_ambient: false,
         suite_ui_sounds: false,
@@ -126,6 +137,21 @@
         var today = getTodayIso();
         var year = getCurrentYear();
         return [
+            // --- СВЕЖЕЕ В ЦИФРЕ (БЕЗ ЭКРАНОК) ---
+            {
+                group: '💿 Свежее в цифре (WEB-DL)',
+                title: '💿 Новинки в цифре (последние 35 дней)',
+                subtitle: 'Только официальный цифровой релиз (без экранок)',
+                media: 'movie',
+                url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc'
+            },
+            {
+                group: '💿 Свежее в цифре (WEB-DL)',
+                title: '⭐ Лучшие цифровые релизы года',
+                subtitle: 'Рейтинг 6.8+, качество WEB-DL / 4K',
+                media: 'movie',
+                url: 'discover/movie?with_release_type=4&primary_release_year=' + year + '&vote_average.gte=6.8&vote_count.gte=60&sort_by=vote_average.desc'
+            },
             // --- КАТАСТРОФЫ И ВЫЖИВАНИЕ ---
             {
                 group: '🔥 Катастрофы и выживание',
@@ -561,6 +587,18 @@
             Lampa.Storage.set('suite_video_picture', 'hdr');
             Lampa.Storage.set('lampa_suite_migrated_v4', true);
         }
+        if (!Lampa.Storage.get('lampa_suite_migrated_v42', false)) {
+            Lampa.Storage.set('suite_force_tmdb', true);
+            Lampa.Storage.set('suite_hide_mods_tv_home', true);
+            Lampa.Storage.set('suite_auto_status', true);
+            Lampa.Storage.set('suite_auto_picture', true);
+            Lampa.Storage.set('suite_digital_badges', true);
+            Lampa.Storage.set('suite_anilist_catalog', true);
+            if (Lampa.Storage.get('source', 'tmdb') !== 'tmdb') {
+                Lampa.Storage.set('source', 'tmdb');
+            }
+            Lampa.Storage.set('lampa_suite_migrated_v42', true);
+        }
     }
 
     function notify(text) {
@@ -716,12 +754,445 @@
         });
     }
 
-    function filterOutBlacklisted(list) {
-        var bl = getBlacklist();
-        if (!bl.length) return list;
-        return list.filter(function (item) {
-            return bl.indexOf(item.id) === -1;
+    // =========================================================================
+    // ЛИЧНАЯ БИБЛИОТЕКА: СМОТРЮ / ПРОСМОТРЕНО / НЕ ИНТЕРЕСНО + ОЗВУЧКА + ПОИСК
+    // =========================================================================
+    var postCreditCache = {};
+    var lastOpenedMovie = null;
+    var remoteKeyTestUntil = 0;
+
+    function getLibraryMap() {
+        var data = Lampa.Storage.get(STORAGE_LIBRARY, {});
+        return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+    }
+
+    function saveLibraryMap(map) {
+        Lampa.Storage.set(STORAGE_LIBRARY, map || {});
+    }
+
+    function getLibraryItem(id) {
+        if (!id) return null;
+        var map = getLibraryMap();
+        return map[String(id)] || null;
+    }
+
+    function getMovieStatus(id) {
+        var item = getLibraryItem(id);
+        return item && item.status ? item.status : '';
+    }
+
+    function isHiddenFromCatalog(id) {
+        if (!id) return false;
+        var st = getMovieStatus(id);
+        if (st === 'watching' || st === 'watched' || st === 'ignored') return true;
+        return isBlacklisted(id);
+    }
+
+    function inferLibCategory(movie) {
+        if (!movie) return 'movies';
+        if (typeof detectMovieCategory === 'function') {
+            var cat = detectMovieCategory(movie);
+            if (cat === 'anime') return 'anime';
+            if (cat === 'dorama') return 'dorama';
+            if (cat === 'tv') return 'tv';
+            return 'movies';
+        }
+        return (movie.first_air_date || (movie.name && !movie.title)) ? 'tv' : 'movies';
+    }
+
+    function setMovieStatus(movie, status, extra) {
+        if (!movie || !movie.id) return;
+        var map = getLibraryMap();
+        var key = String(movie.id);
+        var title = movie.title || movie.name || 'Без названия';
+        if (!status) {
+            delete map[key];
+            saveLibraryMap(map);
+            notify('↩️ «' + title + '» возвращено в каталоги');
+            return;
+        }
+        var prev = map[key] || {};
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title) || prev.media === 'tv');
+        var entry = {
+            id: movie.id,
+            media: isTv ? 'tv' : 'movie',
+            cat: prev.cat || inferLibCategory(movie),
+            title: movie.title || prev.title || movie.name || '',
+            name: movie.name || prev.name || movie.title || '',
+            original_title: movie.original_title || movie.original_name || prev.original_title || '',
+            poster_path: movie.poster_path || prev.poster_path || '',
+            backdrop_path: movie.backdrop_path || prev.backdrop_path || '',
+            vote_average: movie.vote_average || prev.vote_average || 0,
+            release_date: movie.release_date || prev.release_date || '',
+            first_air_date: movie.first_air_date || prev.first_air_date || '',
+            genre_ids: movie.genre_ids || prev.genre_ids || (Array.isArray(movie.genres) ? movie.genres.map(function (g) { return g.id; }) : []),
+            runtime: movie.runtime || prev.runtime || (movie.episode_run_time && movie.episode_run_time[0]) || 0,
+            seasons: movie.number_of_seasons || prev.seasons || 0,
+            episodes: movie.number_of_episodes || prev.episodes || 0,
+            status: status,
+            voice: (extra && typeof extra.voice === 'string') ? extra.voice : (prev.voice || ''),
+            hasNewEp: (extra && typeof extra.hasNewEp === 'boolean') ? extra.hasNewEp : (status === 'watching' ? !!prev.hasNewEp : false),
+            hasNewSeason: (extra && typeof extra.hasNewSeason === 'boolean') ? extra.hasNewSeason : (status === 'watching' ? !!prev.hasNewSeason : false),
+            updatedAt: Date.now()
+        };
+        map[key] = entry;
+        saveLibraryMap(map);
+        if (extra && extra.silent) return;
+        if (status === 'watching') notify('▶️ «' + title + '» → в «Смотрю» (скрыто из подборок)');
+        else if (status === 'watched') notify('✅ «' + title + '» → в «Просмотрено» (скрыто везде, кроме поиска)');
+        else if (status === 'ignored') notify('🚫 «' + title + '» скрыто из всех подборок');
+    }
+
+    function setMovieVoice(movie, voiceStr) {
+        if (!movie || !movie.id) return;
+        var cur = getLibraryItem(movie.id);
+        var clean = String(voiceStr || '').trim();
+        if (!cur) {
+            setMovieStatus(movie, 'watching', { voice: clean, silent: true });
+        } else {
+            var map = getLibraryMap();
+            map[String(movie.id)].voice = clean;
+            saveLibraryMap(map);
+        }
+        notify(clean ? ('🎙️ Озвучка сохранена: ' + clean) : '🗑️ Озвучка убрана');
+    }
+
+    function getLibraryList(status, catFilter) {
+        var map = getLibraryMap();
+        var list = [];
+        Object.keys(map).forEach(function (k) {
+            var it = map[k];
+            if (!it || it.status !== status) return;
+            if (catFilter && catFilter !== 'all' && it.cat !== catFilter) return;
+            list.push(it);
         });
+        list.sort(function (a, b) {
+            var aBoost = (a.hasNewSeason ? 2 : (a.hasNewEp ? 1 : 0));
+            var bBoost = (b.hasNewSeason ? 2 : (b.hasNewEp ? 1 : 0));
+            if (aBoost !== bBoost) return bBoost - aBoost;
+            return (b.updatedAt || 0) - (a.updatedAt || 0);
+        });
+        return list;
+    }
+
+    function filterOutBlacklisted(list) {
+        if (!Array.isArray(list) || !list.length) return [];
+        return list.filter(function (item) {
+            return item && !isHiddenFromCatalog(item.id);
+        });
+    }
+
+    // Авто-догрузка страниц TMDB (до 3-й стр.), если много фильмов скрыто как просмотренные
+    function fetchFilteredTmdb(resolvedUrl, minCount, callback) {
+        var target = minCount || 12;
+        var acc = [];
+        var seen = {};
+        var totalPages = 1;
+
+        function pull(page) {
+            fetchTmdb(
+                resolvedUrl,
+                page,
+                function (json) {
+                    if (page === 1 && json && json.total_pages) totalPages = json.total_pages;
+                    var raw = (json && Array.isArray(json.results)) ? json.results : [];
+                    for (var i = 0; i < raw.length; i++) {
+                        var it = raw[i];
+                        if (!it || !it.id || seen[it.id]) continue;
+                        seen[it.id] = true;
+                        if (!isHiddenFromCatalog(it.id)) {
+                            acc.push(it);
+                        }
+                    }
+                    if (acc.length < target && page < totalPages && page < 3) {
+                        pull(page + 1);
+                    } else {
+                        callback(acc, totalPages);
+                    }
+                },
+                function () {
+                    callback(acc, totalPages);
+                }
+            );
+        }
+        pull(1);
+    }
+
+    // Быстрый поиск с историей и чипами (меньше набора с пульта)
+    function getSearchHistory() {
+        var h = Lampa.Storage.get(STORAGE_SEARCH_HIST, []);
+        return Array.isArray(h) ? h : [];
+    }
+
+    function addSearchHistory(q) {
+        var clean = String(q || '').trim();
+        if (!clean || clean.length < 2) return;
+        var h = getSearchHistory().filter(function (x) { return x.toLowerCase() !== clean.toLowerCase(); });
+        h.unshift(clean);
+        if (h.length > 10) h = h.slice(0, 10);
+        Lampa.Storage.set(STORAGE_SEARCH_HIST, h);
+    }
+
+    function openSearchQuery(queryStr) {
+        var clean = String(queryStr || '').trim();
+        if (!clean) return;
+        addSearchHistory(clean);
+        if (getSetting('suite_force_tmdb')) {
+            Lampa.Storage.set('source', 'tmdb');
+        }
+        Lampa.Activity.push({
+            url: 'search/multi?query=' + encodeURIComponent(clean),
+            title: 'Поиск (TMDB): ' + clean,
+            component: 'category_full',
+            source: 'tmdb',
+            page: 1
+        });
+    }
+
+    function openQuickSearchChips() {
+        var items = [
+            { title: '⌨️ Ввести запрос вручную (TMDB)', subtitle: 'Найдёт всё, включая Просмотрено и Смотрю', act: 'input' },
+            { title: '💿 Свежее в цифре (без экранок)', subtitle: 'Чистые WEB-DL новинки за 35 дней', act: 'chip', chip: 'digital' },
+            { title: '🔥 Новинки кино ' + getCurrentYear(), subtitle: 'От новых к старым', act: 'chip', chip: 'new_movies' },
+            { title: '🎌 Аниме онгоинги', subtitle: 'Популярное этого сезона', act: 'chip', chip: 'anime_now' },
+            { title: '🌸 Корейские дорамы (K-Drama)', subtitle: 'Без ток-шоу и реалити', act: 'chip', chip: 'kdrama' },
+            { title: '🌋 Фильмы-катастрофы', subtitle: 'Высокий рейтинг', act: 'chip', chip: 'disaster' },
+            { title: '🚀 Фантастика (Sci-Fi)', subtitle: 'Популярные хиты', act: 'chip', chip: 'scifi' }
+        ];
+        var hist = getSearchHistory();
+        hist.forEach(function (q) {
+            items.push({ title: '🕒 ' + q, subtitle: 'Из истории поиска', act: 'hist', q: q });
+        });
+
+        Lampa.Select.show({
+            title: '🔎 Быстрый поиск (TMDB)',
+            items: items,
+            onSelect: function (sel) {
+                if (sel.act === 'input') {
+                    if (!Lampa.Input || !Lampa.Input.edit) return;
+                    Lampa.Input.edit({ title: 'Поиск по TMDB', value: '', free: true, nosave: true }, function (val) {
+                        if (val && val.trim()) openSearchQuery(val.trim());
+                    });
+                } else if (sel.act === 'hist') {
+                    openSearchQuery(sel.q);
+                } else if (sel.act === 'chip') {
+                    var today = getTodayIso();
+                    if (sel.chip === 'digital') {
+                        openCollectionWithSort({ title: '💿 Свежее в цифре', media: 'movie', url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc' }, 'default');
+                    } else if (sel.chip === 'new_movies') {
+                        openCollectionWithSort({ title: '🔥 Новинки кино', media: 'movie', url: 'discover/movie?primary_release_date.gte=' + getDaysAgoIso(90) + '&primary_release_date.lte=' + today + '&vote_count.gte=15&sort_by=primary_release_date.desc' }, 'default');
+                    } else if (sel.chip === 'anime_now') {
+                        openSuiteSection('anime');
+                    } else if (sel.chip === 'kdrama') {
+                        openCollectionWithSort({ title: '🌸 K-Drama (Корея)', media: 'tv', url: 'discover/tv?with_origin_country=KR&without_genres=16,10764,10767,10763,99&vote_count.gte=30&sort_by=popularity.desc' }, 'default');
+                    } else if (sel.chip === 'disaster') {
+                        openCollectionWithSort({ title: '🌋 Фильмы-катастрофы', media: 'movie', kwTerms: ['disaster', 'natural disaster'], url: 'discover/movie?vote_average.gte=6.2&vote_count.gte=150&sort_by=vote_average.desc' }, 'default');
+                    } else if (sel.chip === 'scifi') {
+                        openCollectionWithSort({ title: '🚀 Фантастика', media: 'movie', url: 'discover/movie?with_genres=878&vote_count.gte=200&sort_by=popularity.desc' }, 'default');
+                    }
+                }
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
+
+    // Официальный каталог AniList GraphQL → автокросс в TMDB (кэш 24ч)
+    function fetchAniListAnimeRow(mode, fallbackUrl, callback) {
+        if (!getSetting('suite_anilist_catalog')) {
+            fetchFilteredTmdb(fallbackUrl, 12, callback);
+            return;
+        }
+        var cache = Lampa.Storage.get(STORAGE_ANILIST_CACHE, {});
+        if (cache && cache[mode] && cache[mode].ts && (Date.now() - cache[mode].ts < 24 * 3600000) && Array.isArray(cache[mode].items) && cache[mode].items.length >= 6) {
+            callback(filterOutBlacklisted(cache[mode].items), 1);
+            return;
+        }
+
+        var sortField = mode === 'ongoing_fresh' ? 'TRENDING_DESC' : 'POPULARITY_DESC';
+        var query = 'query { Page(page: 1, perPage: 16) { media(type: ANIME, status: RELEASING, sort: ' + sortField + ') { id title { romaji english } } } }';
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', 'https://graphql.anilist.co', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.timeout = 8000;
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status < 200 || xhr.status >= 300 || !xhr.responseText) {
+                fetchFilteredTmdb(fallbackUrl, 12, callback);
+                return;
+            }
+            try {
+                var parsed = JSON.parse(xhr.responseText);
+                var list = parsed && parsed.data && parsed.data.Page && parsed.data.Page.media ? parsed.data.Page.media : [];
+                if (!list.length) {
+                    fetchFilteredTmdb(fallbackUrl, 12, callback);
+                    return;
+                }
+                var resolved = [];
+                var seen = {};
+                var pending = list.length;
+                function doneOne() {
+                    pending--;
+                    if (pending <= 0) {
+                        if (resolved.length >= 4) {
+                            var c2 = Lampa.Storage.get(STORAGE_ANILIST_CACHE, {});
+                            c2[mode] = { ts: Date.now(), items: resolved };
+                            Lampa.Storage.set(STORAGE_ANILIST_CACHE, c2);
+                            callback(filterOutBlacklisted(resolved), 1);
+                        } else {
+                            fetchFilteredTmdb(fallbackUrl, 12, callback);
+                        }
+                    }
+                }
+                list.forEach(function (al) {
+                    var q = (al.title && (al.title.english || al.title.romaji)) || '';
+                    if (!q) { doneOne(); return; }
+                    fetchTmdb('search/tv?query=' + encodeURIComponent(q), 1, function (tr) {
+                        var arr = (tr && Array.isArray(tr.results)) ? tr.results : [];
+                        var picked = null;
+                        for (var i = 0; i < arr.length; i++) {
+                            if (arr[i] && Array.isArray(arr[i].genre_ids) && arr[i].genre_ids.indexOf(16) !== -1) {
+                                picked = arr[i];
+                                break;
+                            }
+                        }
+                        if (!picked && arr.length) picked = arr[0];
+                        if (picked && picked.id && !seen[picked.id]) {
+                            seen[picked.id] = true;
+                            resolved.push(picked);
+                        }
+                        doneOne();
+                    }, doneOne);
+                });
+            } catch (e) {
+                fetchFilteredTmdb(fallbackUrl, 12, callback);
+            }
+        };
+        xhr.onerror = function () { fetchFilteredTmdb(fallbackUrl, 12, callback); };
+        xhr.ontimeout = function () { fetchFilteredTmdb(fallbackUrl, 12, callback); };
+        xhr.send(JSON.stringify({ query: query }));
+    }
+
+    // Поиск скрытого пункта IPTV / ТВ МОДС в нативном меню Lampa
+    function findModsTvMenuItems() {
+        var nativeActions = {
+            main: 1, feed: 1, movie: 1, tv: 1, cartoon: 1, relise: 1, anime: 1,
+            filter: 1, favorite: 1, subscribes: 1, timetable: 1, mytorrents: 1,
+            person: 1, console: 1, about: 1, settings: 1
+        };
+        var matches = [];
+        $('.menu .menu__item:not(.lampa-suite-menu-item)').each(function () {
+            var el = $(this);
+            var act = String(el.attr('data-action') || '').trim();
+            var txt = String(el.find('.menu__text').text() || el.text() || '').trim();
+            if (!txt && !act) return;
+            var low = (act + ' ' + txt).toLowerCase();
+            var isIptvLike = /iptv|mods.?s|тв\s*модс|модс\s*тв|телевиден|канал|live\s*tv/.test(low);
+            if (isIptvLike || (!nativeActions[act] && act !== 'main')) {
+                matches.push({ el: el, action: act, title: txt || act, score: isIptvLike ? 2 : 1 });
+            }
+        });
+        matches.sort(function (a, b) { return b.score - a.score; });
+        return matches;
+    }
+
+    function openModsTvIptv() {
+        var savedAct = String(getSetting('suite_mods_tv_action') || '').trim();
+        var items = findModsTvMenuItems();
+        var target = null;
+        if (savedAct) {
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].action === savedAct || items[i].title === savedAct) {
+                    target = items[i];
+                    break;
+                }
+            }
+        }
+        if (!target && items.length) target = items[0];
+        if (target && target.el && target.el.length) {
+            try { target.el.trigger('hover:enter'); } catch (e) {}
+            try { target.el.trigger('click'); } catch (e2) {}
+            notify('📺 Открываем: ' + target.title);
+        } else {
+            notify('⚠️ Пункт ТВ МОДС ещё не загрузился — проверьте MODS\'s или привязку в Настройках');
+        }
+    }
+
+    // Авто-возврат из «Просмотрено» в «Смотрю», если вышел новый сезон
+    function checkWatchedNewSeasons() {
+        var lastTs = Number(Lampa.Storage.get(STORAGE_SEASON_CHECK, 0)) || 0;
+        if (Date.now() - lastTs < 12 * 3600000) return;
+        Lampa.Storage.set(STORAGE_SEASON_CHECK, Date.now());
+
+        var watchedTv = getLibraryList('watched', 'all').filter(function (x) {
+            return x.media === 'tv' && x.seasons > 0;
+        }).slice(0, 12);
+        if (!watchedTv.length) return;
+
+        var returned = [];
+        var pending = watchedTv.length;
+        function doneOne() {
+            pending--;
+            if (pending <= 0 && returned.length) {
+                notify('🔥 Вышел новый сезон: «' + returned[0] + '»' + (returned.length > 1 ? ' и ещё ' + (returned.length - 1) : '') + ' — возвращено в «Смотрю»!');
+            }
+        }
+
+        watchedTv.forEach(function (it) {
+            fetchTmdb('tv/' + it.id, null, function (info) {
+                if (info && info.number_of_seasons && info.number_of_seasons > (it.seasons || 1)) {
+                    var lastEp = info.last_episode_to_air;
+                    if (lastEp && lastEp.season_number >= info.number_of_seasons) {
+                        setMovieStatus(info, 'watching', { hasNewSeason: true, silent: true });
+                        returned.push(it.name || it.title || '');
+                    }
+                }
+                doneOne();
+            }, doneOne);
+        });
+    }
+
+    // Скрытие отмеченных фильмов на Главной/category_full + бейджи статуса в ручном поиске
+    function applyDomCatalogFilters() {
+        var act = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+        var comp = act ? (act.component || '') : '';
+        var isSearch = (comp === 'search' || (act && String(act.url || '').indexOf('search/') === 0));
+        var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite');
+
+        if (comp === 'main' && getSetting('suite_hide_mods_tv_home')) {
+            $('.items-line').each(function () {
+                var t = String($(this).find('.items-line__title').text() || '');
+                if (/MODS.?s\s*TV|MODS\s*TV|IPTV/i.test(t)) {
+                    $(this).hide();
+                }
+            });
+        }
+
+        if (isLibrary) return;
+
+        var cards = document.querySelectorAll('.card:not(.lampa-suite-more-card):not(.lampa-suite-lib-card)');
+        for (var i = 0; i < cards.length; i++) {
+            var el = cards[i];
+            var data = $(el).data('item') || el.card_data || null;
+            if (!data || !data.id) continue;
+            var st = getMovieStatus(data.id);
+
+            if (isSearch) {
+                if (st === 'watching' || st === 'watched') {
+                    var view = el.querySelector('.card__view');
+                    if (view && !view.querySelector('.lampa-suite-status-pill')) {
+                        var pill = document.createElement('div');
+                        pill.className = 'lampa-suite-status-pill lampa-suite-status-pill--' + st;
+                        pill.textContent = st === 'watching' ? '▶ Смотрю' : '✓ Просмотрено';
+                        view.appendChild(pill);
+                    }
+                }
+                el.style.display = '';
+            } else if (comp === 'main' || comp === 'category_full') {
+                if (isHiddenFromCatalog(data.id)) {
+                    el.style.display = 'none';
+                }
+            }
+        }
     }
 
     // =========================================================================
@@ -1231,21 +1702,43 @@
         css.push('body.lampa-suite-bg-paused #lampa-suite-bg-stage { opacity: 0 !important; visibility: hidden !important; }');
         css.push('body.lampa-suite-player-on #lampa-suite-snow { opacity: 0 !important; visibility: hidden !important; }');
 
-        // Чистая шапка: скрываем колокольчик, пользователя, коннект/трансляцию, ленту, премиум, фуллскрин и луну
+        // Чистая шапка: оставляем ТОЛЬКО ИИ, Quick Hub, Поиск, Настройки и часы (убираем 🔔, 👤, 🔄, 🌙 и др.)
         if (getSetting('suite_clean_header')) {
-            css.push('.head__actions .open--notice, .head__actions .notice--icon, .head__actions .open--profile, .head__actions .open--broadcast, .head__actions .open--feed, .head__actions .open--premium, .head__actions .full-screen, .head__actions .lampa-suite-sleep-btn { display: none !important; }');
+            css.push('.head__actions > .head__action:not(.lampa-suite-head-btn):not(.open--search):not(.open--settings), .head__actions .lampa-suite-sleep-btn { display: none !important; }');
         }
 
-        // Компактные карточки: 2 полных ряда на экране ТВ без обрезки снизу и без перекрытия заголовков
+        // Компактные карточки: 2 ПОЛНЫХ ряда на экране ТВ с названиями
         if (getSetting('suite_compact_cards')) {
-            css.push('.card:not(.card--wide):not(.card--collection) { width: 10.1em !important; }');
-            css.push('.card.card--wide { width: 17.5em !important; }');
-            css.push('.items-line { margin-bottom: 0.55em !important; }');
-            css.push('.items-line__head { margin-bottom: 0.95em !important; padding-top: 0.2em !important; }');
-            css.push('.items-line__title { font-size: 1.06em !important; line-height: 1.2 !important; }');
-            css.push('.card__title { font-size: 0.85em !important; margin-top: 0.35em !important; line-height: 1.18 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }');
-            css.push('.card__age { font-size: 0.72em !important; margin-top: 0.1em !important; }');
+            css.push('.head { padding-top: 0.35em !important; padding-bottom: 0.35em !important; }');
+            css.push('.card:not(.card--wide):not(.card--collection):not(.lampa-suite-lib-card) { width: 7.9em !important; }');
+            css.push('.card.card--wide { width: 15.5em !important; }');
+            css.push('.items-line { margin-bottom: 0.32em !important; }');
+            css.push('.items-line__head { margin-bottom: 0.65em !important; padding-top: 0.1em !important; }');
+            css.push('.items-line__title { font-size: 1.0em !important; line-height: 1.18 !important; }');
+            css.push('.card__title { font-size: 0.78em !important; margin-top: 0.26em !important; line-height: 1.15 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }');
+            css.push('.card__age { font-size: 0.68em !important; margin-top: 0.08em !important; }');
         }
+
+        // Стили вкладок «Смотрю / Просмотрено / Не интересно» и новых бейджей (3 цвета: золото, изумруд, красный/белый)
+        css.push('.lampa-suite-lib-wrap { padding: 0.6em 1.4em 2em 1.4em; }');
+        css.push('.lampa-suite-lib-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em; margin-bottom: 0.8em; }');
+        css.push('.lampa-suite-lib-title { font-size: 1.45em; font-weight: 800; color: #ffffff; border-left: 4px solid #e5b869; padding-left: 0.5em; }');
+        css.push('.lampa-suite-lib-tabs { display: flex; flex-wrap: wrap; gap: 0.45em; margin-bottom: 0.8em; }');
+        css.push('.lampa-suite-lib-tab { padding: 0.42em 0.95em; border-radius: 999px; background: rgba(8, 22, 21, 0.92); border: 1px solid rgba(229, 184, 105, 0.36); color: #e5e7eb; font-size: 0.86em; font-weight: 700; cursor: pointer; }');
+        css.push('.lampa-suite-lib-tab.active { background: rgba(6, 78, 59, 0.95); border-color: #10b981; color: #ffffff; }');
+        css.push('.lampa-suite-lib-tab.focus, .lampa-suite-lib-tab.hover { background: linear-gradient(135deg, #dc2626, #991b1b) !important; border-color: #e5b869 !important; color: #ffffff !important; }');
+        css.push('.lampa-suite-lib-banner { background: rgba(7, 16, 17, 0.92); border: 1px solid rgba(229, 184, 105, 0.42); border-radius: 14px; padding: 0.58em 1em; margin-bottom: 0.95em; color: #f4cb77; font-size: 0.88em; font-weight: 600; }');
+        css.push('.lampa-suite-lib-grid { display: flex; flex-wrap: wrap; gap: 0.9em; }');
+        css.push('.lampa-suite-lib-card { width: 8.4em !important; margin: 0 !important; flex: 0 0 8.4em !important; }');
+        css.push('.lampa-suite-lib-empty { padding: 2.2em 1em; text-align: center; color: #e5e7eb; font-size: 1.05em; opacity: 0.85; }');
+        css.push('.lampa-suite-status-pill { position: absolute; left: 0.38em; right: 0.38em; bottom: 0.38em; padding: 0.18em 0.42em; border-radius: 7px; font-size: 0.68em; font-weight: 700; text-align: center; z-index: 5; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff; border: 1px solid #e5b869; background: rgba(7, 16, 17, 0.92); }');
+        css.push('.lampa-suite-status-pill--watched { background: rgba(6, 78, 59, 0.94); border-color: #10b981; }');
+        css.push('.lampa-suite-status-pill--watching { background: rgba(153, 27, 27, 0.92); border-color: #e5b869; }');
+        css.push('.lampa-suite-status-pill--season { background: linear-gradient(135deg, #dc2626, #991b1b); border-color: #e5b869; }');
+        css.push('.lampa-suite-badge--digital { background: rgba(6, 78, 59, 0.92); color: #ffffff; border: 1px solid #10b981; }');
+        css.push('.lampa-suite-badge--cinema { background: rgba(120, 53, 15, 0.72); color: #f4cb77; border: 1px solid #e5b869; }');
+        css.push('.lampa-suite-badge--postcredit { background: rgba(153, 27, 27, 0.88); color: #ffffff; border: 1px solid #e5b869; }');
+        css.push('.lampa-suite-badge--voice { background: rgba(7, 16, 17, 0.92); color: #f4cb77; border: 1px solid rgba(229, 184, 105, 0.65); }');
 
         var autoNight = !!getSetting('suite_auto_night') && isNightTime();
         var theme = autoNight ? 'oled' : getSetting('suite_theme');
@@ -1954,6 +2447,8 @@
         });
 
         var items = [
+            { title: '🎲 Кино-рулетка и Игры (Психолог, Баттл, Тиндер)', subtitle: 'Быстрый выбор фильма на вечер', special: 'games' },
+            { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Найдите любой фильм, включая Просмотрено', special: 'quick_search' },
             { title: '🤖 ИИ-Советник (Gemini AI — спроси что посмотреть)', subtitle: 'Свободный запрос своими словами → 5 точных рекомендаций', special: 'ai_advisor' },
             { title: '🔍 ИИ-Поиск по сюжету / воспоминанию', subtitle: 'Опиши сцену — ИИ найдёт название и откроет карточку', special: 'ai_plot' },
             { title: '🧠 Кино-психолог (4 вопроса → 3 попадания)', subtitle: 'Интерактивный подбор под твоё состояние прямо сейчас', special: 'psychologist' },
@@ -1980,6 +2475,14 @@
             title: 'Подборки (Lampa Suite)',
             items: items,
             onSelect: function (selected) {
+                if (selected.special === 'games') {
+                    openGamesHub();
+                    return;
+                }
+                if (selected.special === 'quick_search') {
+                    openQuickSearchChips();
+                    return;
+                }
                 if (selected.special === 'ai_advisor') {
                     openAiAdvisor();
                     return;
@@ -2687,6 +3190,8 @@
                 act: 'ai_recap'
             });
         }
+        suiteItems.push({ title: '📌 Статус (Смотрю / Просмотрено / Не интересно / Озвучка)', subtitle: 'Управление видимостью в каталогах', act: 'status' });
+        suiteItems.push({ title: '🎧 Саундтреки (OST) и композитор', subtitle: 'Главная тема, опенинг/эндинг и автор музыки', act: 'ost' });
         suiteItems.push({
             title: '🧩 Объяснить концовку (ИИ — СПОЙЛЕРЫ!)',
             subtitle: 'Разбор смысла финала после просмотра',
@@ -2702,7 +3207,11 @@
             title: '⚡ Lampa Suite — ' + title,
             items: suiteItems,
             onSelect: function (sel) {
-                if (sel.act === 'ai_review') {
+                if (sel.act === 'status') {
+                    openMovieStatusMenu(movie, render);
+                } else if (sel.act === 'ost') {
+                    openCardOstModal(movie);
+                } else if (sel.act === 'ai_review') {
                     openAiCardReview(movie);
                 } else if (sel.act === 'ai_recap') {
                     openAiSeasonRecap(movie);
@@ -2786,6 +3295,16 @@
                     badges.push('<span class="lampa-suite-badge lampa-suite-badge--status">' + ruStatus + '</span>');
                 }
             }
+        }
+
+        var libItem = getLibraryItem(movie.id);
+        if (libItem && libItem.status) {
+            if (libItem.status === 'watching') badges.push('<span class="lampa-suite-badge lampa-suite-badge--status">▶ Смотрю</span>');
+            else if (libItem.status === 'watched') badges.push('<span class="lampa-suite-badge lampa-suite-badge--digital">✓ Просмотрено</span>');
+            else if (libItem.status === 'ignored') badges.push('<span class="lampa-suite-badge lampa-suite-badge--cinema">🚫 Скрыто</span>');
+        }
+        if (libItem && libItem.voice) {
+            badges.push('<span class="lampa-suite-badge lampa-suite-badge--voice">🎙 ' + libItem.voice + '</span>');
         }
 
         var note = getNotes()[movie.id];
@@ -2879,6 +3398,160 @@
         );
     }
 
+    function openMovieStatusMenu(movie, render) {
+        var cur = getLibraryItem(movie.id);
+        var st = cur ? cur.status : '';
+        var curVoice = cur && cur.voice ? cur.voice : '';
+        var title = movie.title || movie.name || 'Фильм';
+
+        Lampa.Select.show({
+            title: '📌 Статус — ' + title,
+            items: [
+                { title: (st === 'watching' ? '✅ ' : '') + '▶️ Смотрю (скрыть из подборок)', act: 'watching' },
+                { title: (st === 'watched' ? '✅ ' : '') + '✅ Просмотрено (скрыть везде, кроме поиска)', act: 'watched' },
+                { title: (st === 'ignored' ? '✅ ' : '') + '🚫 Не интересно (скрыть из каталогов)', act: 'ignored' },
+                { title: '🎙️ Озвучка: ' + (curVoice || 'не указана'), subtitle: 'LostFilm, AniLibria, DreamCast, SoftBox или своя', act: 'voice' },
+                { title: '↩️ Снять отметку (вернуть в каталоги)', act: 'clear' }
+            ],
+            onSelect: function (sel) {
+                if (sel.act === 'watching' || sel.act === 'watched' || sel.act === 'ignored') {
+                    setMovieStatus(movie, sel.act);
+                    if (render) renderCardBadges(movie, render);
+                    Lampa.Controller.toggle('content');
+                } else if (sel.act === 'clear') {
+                    setMovieStatus(movie, '');
+                    if (render) renderCardBadges(movie, render);
+                    Lampa.Controller.toggle('content');
+                } else if (sel.act === 'voice') {
+                    Lampa.Select.show({
+                        title: '🎙️ В какой озвучке смотрю?',
+                        items: [
+                            { title: 'LostFilm', v: 'LostFilm' },
+                            { title: 'AniLibria', v: 'AniLibria' },
+                            { title: 'DreamCast', v: 'DreamCast' },
+                            { title: 'AniDUB', v: 'AniDUB' },
+                            { title: 'SoftBox', v: 'SoftBox' },
+                            { title: 'Дубляж', v: 'Дубляж' },
+                            { title: 'HDRezka Studio', v: 'HDRezka Studio' },
+                            { title: '⌨️ Ввести свою студию...', v: '__custom__' },
+                            { title: '🗑️ Убрать озвучку', v: '' }
+                        ],
+                        onSelect: function (vs) {
+                            if (vs.v === '__custom__') {
+                                if (!Lampa.Input || !Lampa.Input.edit) return;
+                                Lampa.Input.edit({ title: 'Название озвучки', value: curVoice, free: true, nosave: true }, function (txt) {
+                                    setMovieVoice(movie, txt);
+                                    if (render) renderCardBadges(movie, render);
+                                });
+                            } else {
+                                setMovieVoice(movie, vs.v);
+                                if (render) renderCardBadges(movie, render);
+                            }
+                            Lampa.Controller.toggle('content');
+                        },
+                        onBack: function () { openMovieStatusMenu(movie, render); }
+                    });
+                }
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
+
+    function openCardOstModal(movie) {
+        var title = movie.title || movie.name || '';
+        var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        notify('🎧 Ищем композитора и саундтреки...');
+
+        fetchTmdb((isTv ? 'tv/' : 'movie/') + movie.id + '/credits', null, function (cred) {
+            var crew = (cred && Array.isArray(cred.crew)) ? cred.crew : [];
+            var composers = [];
+            for (var i = 0; i < crew.length; i++) {
+                var job = String(crew[i].job || '').toLowerCase();
+                if (job.indexOf('music') !== -1 || job.indexOf('composer') !== -1) {
+                    if (composers.indexOf(crew[i].name) === -1) composers.push(crew[i].name);
+                }
+            }
+            var compText = composers.length ? ('Композитор (TMDB): ' + composers.slice(0, 4).join(', ')) : 'Композитор в TMDB не указан.';
+            var hasKey = !!String(getSetting('suite_gemini_key') || '').trim();
+            if (!hasKey) {
+                showAiTextModal('🎧 OST: ' + title, compText + '\n\nПодключи Gemini API Key в настройках, чтобы видеть список ключевых треков, опенингов и эндингов.');
+                return;
+            }
+            var prompt = 'Перечисли композитора и 4-6 самых известных саундтреков (для аниме/дорам обязательно опенинг и эндинг с исполнителями) для "' + title + '" (' + yr + '). Коротко, красиво, на русском, без markdown-звёздочек.';
+            callGeminiAi(prompt, function (text) {
+                showAiTextModal('🎧 OST: ' + title, compText + '\n\n' + text);
+            }, function () {
+                showAiTextModal('🎧 OST: ' + title, compText);
+            });
+        }, function () {
+            notify('Не удалось загрузить OST из TMDB');
+        });
+    }
+
+    function loadDigitalAndPostCreditBadges(movie, render) {
+        if (!getSetting('suite_digital_badges') || !movie || !movie.id || !render || !render.length) return;
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        if (isTv) return;
+
+        function appendBadge(html) {
+            var bar = render.find('.lampa-suite-card-bar').first();
+            if (bar.length) {
+                bar.append(html);
+            } else {
+                var target = render.find('.full-start-new__details, .full-start__details').first();
+                if (target.length) {
+                    target.after('<div class="lampa-suite-card-bar" style="margin-top: 0.6em; margin-bottom: 0.4em;">' + html + '</div>');
+                }
+            }
+        }
+
+        // 1. Детектор «Цифра (WEB-DL) / Экранка» по официальным датам релиза TMDB
+        fetchTmdb('movie/' + movie.id + '/release_dates', null, function (rd) {
+            var results = (rd && Array.isArray(rd.results)) ? rd.results : [];
+            var bestDigital = '';
+            var hasTheater = false;
+            var today = getTodayIso();
+            for (var i = 0; i < results.length; i++) {
+                var arr = results[i] && Array.isArray(results[i].release_dates) ? results[i].release_dates : [];
+                for (var j = 0; j < arr.length; j++) {
+                    var dt = String(arr[j].release_date || '').slice(0, 10);
+                    if (arr[j].type === 3) hasTheater = true;
+                    if (arr[j].type === 4 && dt) {
+                        if (!bestDigital || dt < bestDigital) bestDigital = dt;
+                    }
+                }
+            }
+            if (bestDigital) {
+                if (bestDigital <= today) {
+                    appendBadge('<span class="lampa-suite-badge lampa-suite-badge--digital">💿 В цифре (WEB-DL)</span>');
+                } else {
+                    appendBadge('<span class="lampa-suite-badge lampa-suite-badge--cinema">🎥 В кино • Цифра с ' + bestDigital + '</span>');
+                }
+            } else if (hasTheater) {
+                appendBadge('<span class="lampa-suite-badge lampa-suite-badge--cinema">🎥 Пока только в кино</span>');
+            }
+        });
+
+        // 2. Детектор сцен после титров
+        fetchTmdb('movie/' + movie.id + '/keywords', null, function (kw) {
+            var list = (kw && Array.isArray(kw.keywords)) ? kw.keywords : [];
+            var hasPost = false;
+            for (var i = 0; i < list.length; i++) {
+                var id = list[i].id;
+                var nm = String(list[i].name || '').toLowerCase();
+                if (id === 179430 || id === 179431 || nm.indexOf('creditsstinger') !== -1) {
+                    hasPost = true;
+                    break;
+                }
+            }
+            if (hasPost) {
+                postCreditCache[movie.id] = true;
+                appendBadge('<span class="lampa-suite-badge lampa-suite-badge--postcredit">🎬 Сцена после титров</span>');
+            }
+        });
+    }
+
     function initCardEnhancer() {
         Lampa.Listener.follow('full', function (e) {
             if (e.type !== 'complite' && e.type !== 'complete') return;
@@ -2886,18 +3559,36 @@
             if (!e.data || !e.data.movie || !e.object || !e.object.activity) return;
 
             var movie = e.data.movie;
+            lastOpenedMovie = movie;
             var render = e.object.activity.render();
             if (!render || !render.length) return;
 
-            // Бейджи + время окончания + заметка
+            // Бейджи + время окончания + заметка + статус + озвучка
             renderCardBadges(movie, render);
+
+            // Цифровой релиз (WEB-DL) и сцены после титров
+            loadDigitalAndPostCreditBadges(movie, render);
 
             // Логотип вместо текстового заголовка
             loadCardLogo(movie, render);
 
-            // Кнопки Трейлер и Lampa Suite в карточке фильма
+            // Кнопки в карточке фильма
             var btnContainer = render.find('.full-start-new__buttons, .full-start__buttons').first();
             if (btnContainer.length) {
+                if (!btnContainer.find('.lampa-suite-status-btn').length) {
+                    var stBtn = $(
+                        '<div class="full-start__button selector lampa-suite-status-btn">' +
+                            '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                                '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>' +
+                            '</svg>' +
+                            '<span>Статус</span>' +
+                        '</div>'
+                    );
+                    stBtn.on('hover:enter', function () {
+                        openMovieStatusMenu(movie, render);
+                    });
+                    btnContainer.append(stBtn);
+                }
                 if (getSetting('suite_card_trailer') && !btnContainer.find('.lampa-suite-trailer-btn').length) {
                     var trBtn = $(
                         '<div class="full-start__button selector lampa-suite-trailer-btn">' +
@@ -3214,7 +3905,9 @@
             settings: {},
             blacklist: getBlacklist(),
             folders: getFolders(),
-            notes: getNotes()
+            notes: getNotes(),
+            library: getLibraryMap(),
+            searchHist: getSearchHistory()
         };
         Object.keys(DEFAULTS).forEach(function (k) {
             payload.settings[k] = getSetting(k);
@@ -3251,6 +3944,8 @@
                 if (Array.isArray(parsed.blacklist)) Lampa.Storage.set(STORAGE_BLACKLIST, parsed.blacklist);
                 if (parsed.folders && typeof parsed.folders === 'object') Lampa.Storage.set(STORAGE_FOLDERS, parsed.folders);
                 if (parsed.notes && typeof parsed.notes === 'object') Lampa.Storage.set(STORAGE_NOTES, parsed.notes);
+                if (parsed.library && typeof parsed.library === 'object') saveLibraryMap(parsed.library);
+                if (Array.isArray(parsed.searchHist)) Lampa.Storage.set(STORAGE_SEARCH_HIST, parsed.searchHist);
                 applyStyles();
                 syncMenuAndHeader();
                 notify('✅ Бэкап Lampa Suite успешно импортирован!');
@@ -3291,6 +3986,10 @@
         Lampa.Select.show({
             title: '⚡ Quick Hub — Lampa Suite v' + PLUGIN_VERSION,
             items: [
+                { title: '📺 ТВ МОДС (IPTV)', subtitle: 'Запустить каналы из MODS\'s', act: 'mods_tv' },
+                { title: '▶️ Смотрю', subtitle: 'Активный список + календарь на неделю', act: 'watching' },
+                { title: '✅ Просмотрено', subtitle: 'Статистика и архив (скрыто из подборок)', act: 'watched' },
+                { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Найти фильм без долгого набора', act: 'quick_search' },
                 { title: '🖼️ Сменить новогодний фон (7 аниме)', subtitle: 'Мгновенно переключить на следующий кадр', act: 'bg_next' },
                 { title: '🌟 Картинка видео (HDR+ / пресеты)', subtitle: 'Усилить контраст и сочность на плеере', act: 'pic_preset' },
                 { title: '🤖 ИИ-Советник (Спроси Gemini AI)', subtitle: 'Подбор фильмов/аниме по любому описанию', act: 'ai_adv' },
@@ -3307,7 +4006,11 @@
                 { title: '🏅 Статистика и Ачивки', subtitle: 'Ваш киноманский ранг', act: 'stats' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'bg_next') rotateAnimeBackgroundNow(true);
+                if (sel.act === 'mods_tv') openModsTvIptv();
+                else if (sel.act === 'watching') openLibraryScreen('watching');
+                else if (sel.act === 'watched') openLibraryScreen('watched');
+                else if (sel.act === 'quick_search') openQuickSearchChips();
+                else if (sel.act === 'bg_next') rotateAnimeBackgroundNow(true);
                 else if (sel.act === 'pic_preset') openPlayerPictureMenu();
                 else if (sel.act === 'ai_adv') openAiAdvisor();
                 else if (sel.act === 'ai_plot') openAiPlotFinder();
@@ -3357,13 +4060,15 @@
                 media: 'tv',
                 rows: [
                     {
-                        title: 'Популярное этого сезона',
+                        title: 'Популярное этого сезона (AniList)',
                         media: 'tv',
+                        anilistMode: 'season_popular',
                         url: 'discover/tv?with_genres=16&with_origin_country=JP&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
                     },
                     {
-                        title: 'Онгоинги (выходят сейчас)',
+                        title: 'Онгоинги сейчас (AniList)',
                         media: 'tv',
+                        anilistMode: 'ongoing_fresh',
                         url: 'discover/tv?with_genres=16&with_origin_country=JP&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&sort_by=first_air_date.desc&vote_count.gte=5'
                     },
                     {
@@ -3398,50 +4103,51 @@
         }
 
         if (sectionId === 'dorama') {
+            var noJunk = 'without_genres=16,10764,10767,10763,99';
             return {
                 id: 'dorama',
                 title: 'Дорамы',
                 media: 'tv',
                 rows: [
                     {
-                        title: 'Новинки дорам (Новые → Старые)',
+                        title: 'Новинки дорам (без шоу)',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&first_air_date.gte=' + freshStart + '&first_air_date.lte=' + today + '&vote_count.gte=3&sort_by=first_air_date.desc'
-                    },
-                    {
-                        title: 'Популярное этого сезона',
-                        media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&first_air_date.gte=' + seasonStart + '&first_air_date.lte=' + today + '&sort_by=popularity.desc'
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&' + noJunk + '&first_air_date.gte=' + freshStart + '&first_air_date.lte=' + today + '&vote_count.gte=3&sort_by=first_air_date.desc'
                     },
                     {
                         title: 'Онгоинги (выходят сейчас)',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR&without_genres=16&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&sort_by=popularity.desc&vote_count.gte=3'
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&' + noJunk + '&air_date.gte=' + ongoingStart + '&air_date.lte=' + today + '&sort_by=popularity.desc&vote_count.gte=3'
                     },
                     {
                         title: 'Популярные K-Drama (Корея)',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR&without_genres=16&vote_average.gte=7.2&vote_count.gte=60&sort_by=popularity.desc'
+                        url: 'discover/tv?with_origin_country=KR&' + noJunk + '&vote_average.gte=7.0&vote_count.gte=50&sort_by=popularity.desc'
                     },
                     {
-                        title: 'Топ дорам по рейтингу',
+                        title: 'Популярные C-Drama (Китай)',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR|CN|JP&without_genres=16&vote_average.gte=8.0&vote_count.gte=60&sort_by=vote_average.desc'
+                        url: 'discover/tv?with_origin_country=CN&' + noJunk + '&vote_average.gte=7.0&vote_count.gte=25&sort_by=popularity.desc'
+                    },
+                    {
+                        title: 'Популярные J-Drama (Япония)',
+                        media: 'tv',
+                        url: 'discover/tv?with_origin_country=JP&' + noJunk + '&vote_average.gte=7.0&vote_count.gte=25&sort_by=popularity.desc'
                     },
                     {
                         title: 'Триллеры и детективы',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR|JP&without_genres=16&with_genres=80,9648&vote_average.gte=7.2&vote_count.gte=25&sort_by=popularity.desc'
+                        url: 'discover/tv?with_origin_country=KR|JP&' + noJunk + '&with_genres=80,9648&vote_average.gte=7.2&vote_count.gte=25&sort_by=popularity.desc'
                     },
                     {
                         title: 'Романтика и Фэнтези',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=KR|CN&without_genres=16&with_genres=18,10765&vote_average.gte=7.3&vote_count.gte=35&sort_by=popularity.desc'
+                        url: 'discover/tv?with_origin_country=KR|CN&' + noJunk + '&with_genres=18,10765&vote_average.gte=7.2&vote_count.gte=30&sort_by=popularity.desc'
                     },
                     {
-                        title: 'Китай (C-Drama) и Япония (J-Drama)',
+                        title: 'Топ дорам по рейтингу',
                         media: 'tv',
-                        url: 'discover/tv?with_origin_country=CN|JP&without_genres=16&vote_count.gte=20&sort_by=popularity.desc'
+                        url: 'discover/tv?with_origin_country=KR|CN|JP&' + noJunk + '&vote_average.gte=8.0&vote_count.gte=60&sort_by=vote_average.desc'
                     }
                 ]
             };
@@ -3498,6 +4204,11 @@
             title: 'Фильмы',
             media: 'movie',
             rows: [
+                {
+                    title: 'Свежее в цифре (WEB-DL, без экранок)',
+                    media: 'movie',
+                    url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc'
+                },
                 {
                     title: 'Новинки кино',
                     media: 'movie',
@@ -3786,47 +4497,49 @@
                 var finished = 0;
 
                 cfg.rows.forEach(function (row, idx) {
-                    resolveUrlWithKeywords(row.url, row.kwTerms, function (resolvedUrl) {
-                        fetchTmdb(
-                            resolvedUrl,
-                            1,
-                            function (json) {
-                                var res = (json && json.results) ? json.results : [];
-                                if (res.length) {
-                                    var moreCard = {
-                                        id: 'suite_more_' + idx,
-                                        title: 'Ещё',
-                                        original_title: row.title,
-                                        lampa_suite_more: true,
-                                        lampa_suite_row: { title: row.title, media: row.media, url: resolvedUrl }
-                                    };
-                                    var rowResults = [moreCard].concat(res);
+                    function handleRowResults(res, totalPages, resolvedUrl) {
+                        if (res && res.length) {
+                            var moreCard = {
+                                id: 'suite_more_' + idx,
+                                title: 'Ещё',
+                                original_title: row.title,
+                                lampa_suite_more: true,
+                                lampa_suite_row: { title: row.title, media: row.media, url: resolvedUrl }
+                            };
+                            var rowResults = [moreCard].concat(res);
 
-                                    loaded[idx] = {
-                                        results: rowResults,
-                                        title: row.title,
-                                        url: resolvedUrl,
-                                        total_pages: (json && json.total_pages) ? json.total_pages : 1,
-                                        card_events: {
-                                            onEnter: function (target, item) {
-                                                if (item && item.lampa_suite_more && item.lampa_suite_row) {
-                                                    openSectionFilter(cfg.id, item.lampa_suite_row);
-                                                    return;
-                                                }
-                                                openCardDirectly(item, row.media);
-                                            }
-                                        },
-                                        onMore: function () {
-                                            openSectionFilter(cfg.id, { title: row.title, media: row.media, url: resolvedUrl });
+                            loaded[idx] = {
+                                results: rowResults,
+                                title: row.title,
+                                url: resolvedUrl,
+                                total_pages: totalPages || 1,
+                                card_events: {
+                                    onEnter: function (target, item) {
+                                        if (item && item.lampa_suite_more && item.lampa_suite_row) {
+                                            openSectionFilter(cfg.id, item.lampa_suite_row);
+                                            return;
                                         }
-                                    };
+                                        openCardDirectly(item, row.media);
+                                    }
+                                },
+                                onMore: function () {
+                                    openSectionFilter(cfg.id, { title: row.title, media: row.media, url: resolvedUrl });
                                 }
-                                checkDone();
-                            },
-                            function () {
-                                checkDone();
-                            }
-                        );
+                            };
+                        }
+                        checkDone();
+                    }
+
+                    resolveUrlWithKeywords(row.url, row.kwTerms, function (resolvedUrl) {
+                        if (row.anilistMode) {
+                            fetchAniListAnimeRow(row.anilistMode, resolvedUrl, function (res, tp) {
+                                handleRowResults(res, tp, resolvedUrl);
+                            });
+                        } else {
+                            fetchFilteredTmdb(resolvedUrl, 12, function (res, tp) {
+                                handleRowResults(res, tp, resolvedUrl);
+                            });
+                        }
                     });
                 });
 
@@ -3884,6 +4597,246 @@
     }
 
     // =========================================================================
+    // ЭКРАН БИБЛИОТЕКИ: «СМОТРЮ», «ПРОСМОТРЕНО», «НЕ ИНТЕРЕСНО»
+    // =========================================================================
+    function openLibraryScreen(mode) {
+        var titles = { watching: 'Смотрю', watched: 'Просмотрено', ignored: 'Скрытые (Не интересно)' };
+        Lampa.Activity.push({
+            url: mode || 'watching',
+            title: titles[mode] || 'Смотрю',
+            component: 'lampa_suite_library',
+            page: 1
+        });
+    }
+
+    function registerLibraryComponent() {
+        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+
+        function SuiteLibraryComponent(object) {
+            var mode = object.url || 'watching';
+            var catFilter = 'all';
+            var scroll = new Lampa.Scroll({ mask: true, over: true });
+            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var lastFocus = null;
+            var bannerEl = null;
+
+            function buildStatsText() {
+                var all = getLibraryList('watched', 'all');
+                var counts = { movies: 0, tv: 0, anime: 0, dorama: 0 };
+                var mins = 0;
+                var genreCounts = {};
+                var gNames = { 28: 'Боевик', 12: 'Приключения', 16: 'Аниме', 35: 'Комедия', 80: 'Криминал', 18: 'Драма', 14: 'Фэнтези', 27: 'Ужасы', 9648: 'Детектив', 10749: 'Романтика', 878: 'Фантастика', 53: 'Триллер', 10759: 'Экшен', 10765: 'Фантастика' };
+                all.forEach(function (it) {
+                    if (counts[it.cat] !== undefined) counts[it.cat]++;
+                    if (it.media === 'tv') mins += (it.runtime || 40) * Math.min(it.episodes || 10, 24);
+                    else mins += (it.runtime || 105);
+                    if (Array.isArray(it.genre_ids)) {
+                        it.genre_ids.forEach(function (gid) {
+                            genreCounts[gid] = (genreCounts[gid] || 0) + 1;
+                        });
+                    }
+                });
+                var topG = '';
+                var topN = 0;
+                Object.keys(genreCounts).forEach(function (gid) {
+                    if (genreCounts[gid] > topN && gNames[gid]) {
+                        topN = genreCounts[gid];
+                        topG = gNames[gid];
+                    }
+                });
+                var hours = Math.round(mins / 60);
+                return '📊 Всего: ' + all.length + ' • Фильмы: ' + counts.movies + ' • Сериалы: ' + counts.tv + ' • Аниме: ' + counts.anime + ' • Дорамы: ' + counts.dorama + ' • ~' + hours + ' ч' + (topG ? (' • Топ жанр: ' + topG) : '');
+            }
+
+            function loadWatchingWeekBanner() {
+                if (mode !== 'watching' || !bannerEl) return;
+                var shows = getLibraryList('watching', 'all').filter(function (x) { return x.media === 'tv'; }).slice(0, 10);
+                if (!shows.length) {
+                    bannerEl.text('🗓️ Добавляйте сериалы и аниме в «Смотрю» — здесь появятся ближайшие серии этой недели.');
+                    return;
+                }
+                var today = getTodayIso();
+                var weekAhead = getDaysAgoIso(-7);
+                var upcoming = [];
+                var liftedAny = false;
+                var pending = shows.length;
+                function finish() {
+                    pending--;
+                    if (pending > 0) return;
+                    if (liftedAny) renderList();
+                    if (!upcoming.length) {
+                        bannerEl.text('🗓️ На ближайшие 7 дней анонсированных серий по списку «Смотрю» нет.');
+                        return;
+                    }
+                    upcoming.sort(function (a, b) { return a.date.localeCompare(b.date); });
+                    var parts = upcoming.slice(0, 4).map(function (u) {
+                        var tag = u.date === today ? 'Сегодня' : u.date.slice(5);
+                        return tag + ': ' + u.name + ' (с.' + u.ep + ')';
+                    });
+                    bannerEl.text('🗓️ На этой неделе: ' + parts.join('  •  '));
+                }
+                shows.forEach(function (sh) {
+                    fetchTmdb('tv/' + sh.id, null, function (info) {
+                        if (info) {
+                            var lastEp = info.last_episode_to_air;
+                            if (lastEp && lastEp.air_date && sh.updatedAt) {
+                                var airTs = new Date(lastEp.air_date + 'T00:00:00').getTime();
+                                if (!isNaN(airTs) && airTs > sh.updatedAt - 86400000 && !sh.hasNewEp) {
+                                    var map = getLibraryMap();
+                                    if (map[String(sh.id)]) {
+                                        map[String(sh.id)].hasNewEp = true;
+                                        saveLibraryMap(map);
+                                        liftedAny = true;
+                                    }
+                                }
+                            }
+                            var nx = info.next_episode_to_air;
+                            if (nx && nx.air_date && nx.air_date >= today && nx.air_date <= weekAhead) {
+                                upcoming.push({ date: nx.air_date, name: sh.name || sh.title || '', ep: nx.episode_number });
+                            }
+                        }
+                        finish();
+                    }, finish);
+                });
+            }
+
+            function renderList() {
+                html.empty();
+                var titleText = mode === 'watching' ? '▶️ Смотрю' : (mode === 'watched' ? '✅ Просмотрено' : '🚫 Скрытые (Не интересно)');
+                var header = $('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">' + titleText + '</div></div>');
+                html.append(header);
+
+                var tabs = $('<div class="lampa-suite-lib-tabs"></div>');
+                var defs = [
+                    { id: 'all', label: 'Все' },
+                    { id: 'movies', label: 'Фильмы' },
+                    { id: 'tv', label: 'Сериалы' },
+                    { id: 'anime', label: 'Аниме' },
+                    { id: 'dorama', label: 'Дорамы' }
+                ];
+                defs.forEach(function (d) {
+                    var t = $('<div class="lampa-suite-lib-tab selector' + (catFilter === d.id ? ' active' : '') + '">' + d.label + '</div>');
+                    t.on('hover:enter click', function () {
+                        catFilter = d.id;
+                        renderList();
+                        Lampa.Controller.collectionSet(scroll.render());
+                        Lampa.Controller.collectionFocus(false, scroll.render());
+                    });
+                    t.on('hover:focus', function () { lastFocus = this; scroll.update($(this), true); });
+                    tabs.append(t);
+                });
+
+                if (mode === 'watching') {
+                    var histTab = $('<div class="lampa-suite-lib-tab selector">🕒 История</div>');
+                    histTab.on('hover:enter click', function () {
+                        Lampa.Activity.push({ url: '', title: 'История и Продолжить просмотр', component: 'favorite', type: 'history', page: 1 });
+                    });
+                    tabs.append(histTab);
+                } else if (mode === 'watched') {
+                    var ignTab = $('<div class="lampa-suite-lib-tab selector">🚫 Скрытые</div>');
+                    ignTab.on('hover:enter click', function () { openLibraryScreen('ignored'); });
+                    tabs.append(ignTab);
+                }
+                html.append(tabs);
+
+                if (mode === 'watching') {
+                    bannerEl = $('<div class="lampa-suite-lib-banner">🗓️ Проверяем ближайшие серии недели...</div>');
+                    html.append(bannerEl);
+                } else if (mode === 'watched') {
+                    bannerEl = $('<div class="lampa-suite-lib-banner">' + buildStatsText() + '</div>');
+                    html.append(bannerEl);
+                } else {
+                    bannerEl = $('<div class="lampa-suite-lib-banner">🚫 Эти тайтлы скрыты из всех лент и рулетки. Выберите карточку, чтобы вернуть в каталоги.</div>');
+                    html.append(bannerEl);
+                }
+
+                var items = getLibraryList(mode, catFilter);
+                if (!items.length) {
+                    html.append('<div class="lampa-suite-lib-empty">Список пока пуст. Отмечайте фильмы кнопкой «Статус» в карточке или смотрите 3+ мин для автодобавления в «Смотрю».</div>');
+                } else {
+                    var grid = $('<div class="lampa-suite-lib-grid"></div>');
+                    items.forEach(function (it) {
+                        var nm = it.title || it.name || 'Без названия';
+                        var yr = (it.release_date || it.first_air_date || '').slice(0, 4);
+                        var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
+                        var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
+                        var pillHtml = '';
+                        if (it.hasNewSeason) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--season">🔥 Новый сезон!</div>';
+                        else if (it.hasNewEp) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--watching">🆕 Новая серия</div>';
+                        else if (it.voice) pillHtml = '<div class="lampa-suite-status-pill">🎙 ' + it.voice + '</div>';
+
+                        var card = $(
+                            '<div class="card selector lampa-suite-lib-card">' +
+                                '<div class="card__view">' +
+                                    (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
+                                    (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
+                                    '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
+                                    pillHtml +
+                                '</div>' +
+                                '<div class="card__title">' + nm + '</div>' +
+                                (yr ? '<div class="card__age">' + yr + '</div>' : '') +
+                            '</div>'
+                        );
+                        card.on('hover:enter click', function () {
+                            if (it.hasNewEp || it.hasNewSeason) {
+                                var map = getLibraryMap();
+                                if (map[String(it.id)]) {
+                                    map[String(it.id)].hasNewEp = false;
+                                    map[String(it.id)].hasNewSeason = false;
+                                    saveLibraryMap(map);
+                                }
+                            }
+                            openCardDirectly(it, it.media);
+                        });
+                        card.on('hover:focus', function () {
+                            lastFocus = this;
+                            scroll.update($(this), true);
+                        });
+                        grid.append(card);
+                    });
+                    html.append(grid);
+                }
+            }
+
+            this.create = function () {
+                this.activity.loader(false);
+                scroll.append(html);
+                renderList();
+                if (mode === 'watching') setTimeout(loadWatchingWeekBanner, 150);
+                return this.render();
+            };
+
+            this.start = function () {
+                Lampa.Controller.add('content', {
+                    toggle: function () {
+                        Lampa.Controller.collectionSet(scroll.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                    },
+                    left: function () {
+                        if (Navigator.canmove('left')) Navigator.move('left');
+                        else Lampa.Controller.toggle('menu');
+                    },
+                    right: function () { Navigator.move('right'); },
+                    up: function () {
+                        if (Navigator.canmove('up')) Navigator.move('up');
+                        else Lampa.Controller.toggle('head');
+                    },
+                    down: function () { Navigator.move('down'); },
+                    back: function () { Lampa.Activity.backward(); }
+                });
+                Lampa.Controller.toggle('content');
+            };
+
+            this.pause = function () {};
+            this.stop = function () {};
+            this.render = function () { return scroll.render(); };
+            this.destroy = function () { scroll.destroy(); html.remove(); };
+        }
+
+        Lampa.Component.add('lampa_suite_library', SuiteLibraryComponent);
+    }
+
+    // =========================================================================
     // МЕНЮ И ШАПКА LAMPA (7 ЧИСТЫХ ПУНКТОВ ПО ПОРЯДКУ)
     // =========================================================================
     function addMenuBtn(menuList, action, label, svgInner, handler) {
@@ -3908,8 +4861,18 @@
         var menuList = $('.menu .menu__list').eq(0);
 
         if (menuList.length) {
+            // Вариант А (9 чистых пунктов вместе с Главной): Главная, ТВ МОДС, Фильмы, Сериалы, Аниме, Дорамы, Смотрю, Просмотрено, Подборки
+            // 2 - ТВ МОДС (IPTV из подписки MODS's)
+            addMenuBtn(
+                menuList,
+                'lampa_suite_mods_tv',
+                'ТВ МОДС',
+                '<rect x="2" y="4" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 18v3"></path><polygon points="10 8 15 11 10 14 10 8" fill="currentColor"></polygon>',
+                openModsTvIptv
+            );
+
             if (getSetting('suite_mod_collections')) {
-                // 2 - Фильмы
+                // 3 - Фильмы
                 addMenuBtn(
                     menuList,
                     'lampa_suite_movies',
@@ -3917,7 +4880,7 @@
                     '<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line>',
                     function () { openSuiteSection('movies'); }
                 );
-                // 3 - Сериалы
+                // 4 - Сериалы
                 addMenuBtn(
                     menuList,
                     'lampa_suite_tv',
@@ -3925,7 +4888,7 @@
                     '<rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline>',
                     function () { openSuiteSection('tv'); }
                 );
-                // 4 - Аниме
+                // 5 - Аниме
                 addMenuBtn(
                     menuList,
                     'lampa_suite_anime',
@@ -3933,7 +4896,7 @@
                     '<circle cx="12" cy="12" r="9"></circle><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M9 15c1.5 1.2 4.5 1.2 6 0"></path>',
                     function () { openSuiteSection('anime'); }
                 );
-                // 5 - Дорамы
+                // 6 - Дорамы
                 addMenuBtn(
                     menuList,
                     'lampa_suite_dorama',
@@ -3943,35 +4906,25 @@
                 );
             }
 
-            // 6 - История (Продолжить просмотр и История просмотра)
+            // 7 - Смотрю (внутри также История и Продолжить просмотр)
             addMenuBtn(
                 menuList,
-                'lampa_suite_history',
-                'История',
-                '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
-                function () {
-                    Lampa.Activity.push({
-                        url: '',
-                        title: 'История и Продолжить просмотр',
-                        component: 'favorite',
-                        type: 'history',
-                        page: 1
-                    });
-                }
+                'lampa_suite_watching',
+                'Смотрю',
+                '<circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon>',
+                function () { openLibraryScreen('watching'); }
             );
 
-            // 7 - Рулетка
-            if (getSetting('suite_mod_games')) {
-                addMenuBtn(
-                    menuList,
-                    'lampa_suite_games',
-                    'Рулетка',
-                    '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><circle cx="8" cy="8" r="1.5" fill="currentColor"></circle><circle cx="16" cy="8" r="1.5" fill="currentColor"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle><circle cx="8" cy="16" r="1.5" fill="currentColor"></circle><circle cx="16" cy="16" r="1.5" fill="currentColor"></circle>',
-                    openGamesHub
-                );
-            }
+            // 8 - Просмотрено (внутри статистика и Скрытые)
+            addMenuBtn(
+                menuList,
+                'lampa_suite_watched',
+                'Просмотрено',
+                '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+                function () { openLibraryScreen('watched'); }
+            );
 
-            // 7 - Подборки (Конструкторы, Катастрофы, Страны, Папки, Календарь)
+            // 9 - Подборки (внутри Рулетка, Конструктор, Игры, Папки, Календарь)
             if (getSetting('suite_mod_collections')) {
                 addMenuBtn(
                     menuList,
@@ -4249,6 +5202,47 @@
 
         Lampa.SettingsApi.addParam({
             component: SUB_UI,
+            param: { name: 'suite_force_tmdb', type: 'trigger', default: DEFAULTS.suite_force_tmdb },
+            field: { name: 'Закрепить TMDB по умолчанию (убрать Filmix)', description: 'Главная, подборки и поиск работают через чистый TMDB' },
+            onChange: function () {
+                if (getSetting('suite_force_tmdb')) Lampa.Storage.set('source', 'tmdb');
+                notify('TMDB закреплён как источник по умолчанию');
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
+            param: { name: 'suite_hide_mods_tv_home', type: 'trigger', default: DEFAULTS.suite_hide_mods_tv_home },
+            field: { name: 'Скрыть ленту MODS\'s TV с Главной', description: 'Убирает каналы с Главной (они доступны в «📺 ТВ МОДС»)' },
+            onChange: applyDomCatalogFilters
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
+            param: { name: 'suite_mods_tv_bind_btn', type: 'button' },
+            field: { name: '📺 Привязка кнопки «ТВ МОДС»', description: 'Выберите вручную, какой пункт MODS открывать из меню' },
+            onChange: function () {
+                var found = findModsTvMenuItems();
+                if (!found.length) {
+                    notify('Сторонние пункты меню пока не найдены');
+                    return;
+                }
+                Lampa.Select.show({
+                    title: '📺 Выберите пункт IPTV / MODS\'s',
+                    items: found.map(function (it) {
+                        return { title: it.title, subtitle: 'data-action: ' + it.action, val: it.action || it.title };
+                    }),
+                    onSelect: function (sel) {
+                        Lampa.Storage.set('suite_mods_tv_action', sel.val);
+                        notify('✅ Кнопка «ТВ МОДС» привязана к: ' + sel.title);
+                    },
+                    onBack: function () { Lampa.Settings.create(SUB_UI); }
+                });
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
             param: {
                 name: 'suite_theme',
                 type: 'select',
@@ -4426,6 +5420,18 @@
 
         Lampa.SettingsApi.addParam({
             component: SUB_PLAYER,
+            param: { name: 'suite_auto_picture', type: 'trigger', default: DEFAULTS.suite_auto_picture },
+            field: { name: '🎨 Авто-пресет картинки', description: 'Аниме → Vivid, Фильм → HDR+ Boost, после 23:00 → Ночной' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_auto_status', type: 'trigger', default: DEFAULTS.suite_auto_status },
+            field: { name: '📌 Автостатус «Смотрю / Просмотрено»', description: '3+ мин → Смотрю, 88%+ → запрос «Отметить как просмотрено?»' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
             param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
             field: { name: 'Автоскрытие панели через 5 сек', description: 'Полностью скрывает панель плеера при бездействии' }
         });
@@ -4497,6 +5503,18 @@
             component: SUB_CARDS,
             param: { name: 'suite_show_logos', type: 'trigger', default: DEFAULTS.suite_show_logos },
             field: { name: 'PNG-логотипы фильмов (TMDB)', description: 'Официальный логотип вместо текстового названия' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_digital_badges', type: 'trigger', default: DEFAULTS.suite_digital_badges },
+            field: { name: '💿 Цифра/Экранка и сцены после титров', description: 'Показывает WEB-DL релиз и напоминает о сценах после титров' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_anilist_catalog', type: 'trigger', default: DEFAULTS.suite_anilist_catalog },
+            field: { name: '🎌 Каталог Аниме через AniList → TMDB', description: 'Свежие сезоны и онгоинги из AniList с автокроссом в TMDB' }
         });
 
         Lampa.SettingsApi.addParam({
@@ -4577,7 +5595,17 @@
         Lampa.SettingsApi.addParam({
             component: SUB_MODULES,
             param: { name: 'suite_color_keys', type: 'trigger', default: DEFAULTS.suite_color_keys },
-            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ИИ • Зелёная: Аниме • Жёлтая: Дорамы • Синяя: Quick Hub' }
+            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ТВ МОДС • Зелёная: Смотрю • Жёлтая: ИИ-Поиск • Синяя: Quick Hub' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
+            param: { name: 'suite_key_test_btn', type: 'button' },
+            field: { name: '🔧 Тест кнопок пульта (15 сек)', description: 'Нажмите любую цветную кнопку, чтобы увидеть её код на ТВ' },
+            onChange: function () {
+                remoteKeyTestUntil = Date.now() + 15000;
+                notify('🔧 Тест пульта включён на 15 сек — нажмите красную/зелёную/жёлтую/синюю кнопку!');
+            }
         });
 
         Lampa.SettingsApi.addParam({
@@ -5119,6 +6147,7 @@
                 { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (мягкая яркость)', val: 'night' }
             ],
             onSelect: function (sel) {
+                manualPicOverride = true;
                 Lampa.Storage.set('suite_video_picture', sel.val);
                 applyStyles();
                 applyInlineVideoPicture();
@@ -5236,12 +6265,32 @@
             }, true);
         });
 
+        var autoWatchingDone = false;
+        var reachedWatchedPct = false;
+        var postCreditNotified = false;
+        var manualPicOverride = false;
+
         Lampa.Player.listener.follow('start', function () {
             playerActiveFlag = true;
             nextEpCanceled = false;
+            autoWatchingDone = false;
+            reachedWatchedPct = false;
+            postCreditNotified = false;
+            manualPicOverride = false;
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
             resetPlayerHudAutoHide();
+
+            // Авто-пресет картинки по типу контента и времени суток
+            if (getSetting('suite_auto_picture') && !manualPicOverride) {
+                var hr = new Date().getHours();
+                var autoPic = 'hdr';
+                if (hr >= 23 || hr < 7) autoPic = 'night';
+                else if (lastOpenedMovie && inferLibCategory(lastOpenedMovie) === 'anime') autoPic = 'anime';
+                Lampa.Storage.set('suite_video_picture', autoPic);
+                applyStyles();
+                applyInlineVideoPicture();
+            }
 
             setTimeout(cleanPlayerTechBadges, 400);
             setTimeout(cleanPlayerTechBadges, 1500);
@@ -5306,6 +6355,28 @@
                 video.addEventListener('pause', clearStallWatch);
 
                 video.addEventListener('timeupdate', function () {
+                    // 1. Автостатус: 3+ минуты просмотра → добавляем в «Смотрю»
+                    if (getSetting('suite_auto_status') && !autoWatchingDone && video.currentTime >= 180 && lastOpenedMovie && lastOpenedMovie.id) {
+                        var curSt = getMovieStatus(lastOpenedMovie.id);
+                        if (curSt !== 'watching' && curSt !== 'watched') {
+                            setMovieStatus(lastOpenedMovie, 'watching', { silent: true });
+                            notify('▶️ Автодобавлено в «Смотрю»: ' + (lastOpenedMovie.title || lastOpenedMovie.name || ''));
+                        }
+                        autoWatchingDone = true;
+                    }
+
+                    // 2. Отмечаем 88%+ просмотра для запроса «Просмотрено» при закрытии
+                    if (video.duration && video.duration > 300 && (video.currentTime / video.duration) >= 0.88) {
+                        reachedWatchedPct = true;
+                    }
+
+                    // 3. Напоминание о сцене после титров на 92% фильма
+                    if (!postCreditNotified && lastOpenedMovie && postCreditCache[lastOpenedMovie.id] && video.duration && video.duration > 300 && (video.currentTime / video.duration) >= 0.92) {
+                        postCreditNotified = true;
+                        notify('🎬 Есть сцена после титров — не выключай!');
+                    }
+
+                    // 4. Следующая серия через 5-8 сек
                     if (!getSetting('suite_next_ep_countdown') || nextEpCanceled) return;
                     if (!video.duration || video.duration < 120) return;
                     var left = Math.ceil(video.duration - video.currentTime);
@@ -5329,6 +6400,27 @@
             if (videoFilterWatchId) { clearInterval(videoFilterWatchId); videoFilterWatchId = null; }
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
+
+            if (getSetting('suite_auto_status') && reachedWatchedPct && lastOpenedMovie && lastOpenedMovie.id) {
+                var finishedMovie = lastOpenedMovie;
+                var stNow = getMovieStatus(finishedMovie.id);
+                if (stNow !== 'watched') {
+                    setTimeout(function () {
+                        Lampa.Select.show({
+                            title: '✅ Отметить «' + (finishedMovie.title || finishedMovie.name || '') + '» как просмотрено?',
+                            items: [
+                                { title: '✅ Да, перенести в «Просмотрено»', yes: true },
+                                { title: 'Нет, оставить в «Смотрю»', yes: false }
+                            ],
+                            onSelect: function (s) {
+                                if (s.yes) setMovieStatus(finishedMovie, 'watched');
+                                Lampa.Controller.toggle('content');
+                            },
+                            onBack: function () { Lampa.Controller.toggle('content'); }
+                        });
+                    }, 700);
+                }
+            }
         });
     }
 
@@ -6031,12 +7123,14 @@
         Lampa.Select.show({
             title: '✨ ИИ-Поиск и Подбор (Gemini AI)',
             items: [
+                { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Находит всё, включая Просмотрено и Смотрю', act: 'quick_search' },
                 { title: '🎯 ИИ-Подборка строго под мой вкус', subtitle: 'Анализирует твою Историю/Избранное → 5 скрытых шедевров', act: 'taste' },
                 { title: '🤖 Подобрать по смыслу / описанию', subtitle: 'Например: «мрачное аниме где гг скрывает силу»', act: 'advisor' },
                 { title: '🔍 Найти фильм по сюжету / сцене', subtitle: 'Опишите, что помните — ИИ угадает название', act: 'plot' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'taste') openAiPersonalCurator();
+                if (sel.act === 'quick_search') openQuickSearchChips();
+                else if (sel.act === 'taste') openAiPersonalCurator();
                 else if (sel.act === 'advisor') openAiAdvisor();
                 else openAiPlotFinder();
             },
@@ -6233,29 +7327,44 @@
     }
 
     function initUiSounds() {
+        function handleColorRemoteKey(e) {
+            var code = e.keyCode || e.which || 0;
+            var keyName = String(e.key || '');
+            var isRed = code === 403 || keyName === 'Red' || keyName === 'ColorF0Red';
+            var isGreen = code === 404 || keyName === 'Green' || keyName === 'ColorF1Green';
+            var isYellow = code === 405 || keyName === 'Yellow' || keyName === 'ColorF2Yellow';
+            var isBlue = code === 406 || keyName === 'Blue' || keyName === 'ColorF3Blue';
+
+            if (Date.now() < remoteKeyTestUntil && e.type === 'keydown' && code !== 13 && code !== 37 && code !== 38 && code !== 39 && code !== 40) {
+                notify('🔧 Пульт: keyCode=' + code + ', key=' + keyName);
+            }
+
+            if (!getSetting('suite_color_keys') || playerActiveFlag || $('.modal').length || $('.selectbox').length) return;
+            if (!isRed && !isGreen && !isYellow && !isBlue) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+
+            if (e.type !== 'keydown') return;
+
+            if (isRed) openModsTvIptv();
+            else if (isGreen) openLibraryScreen('watching');
+            else if (isYellow) openAiSearchHub();
+            else if (isBlue) openQuickHub();
+        }
+
+        window.addEventListener('keydown', handleColorRemoteKey, true);
+        window.addEventListener('keyup', handleColorRemoteKey, true);
+        document.addEventListener('keydown', handleColorRemoteKey, true);
+        document.addEventListener('keyup', handleColorRemoteKey, true);
+
         window.addEventListener('keydown', function (e) {
             var code = e.keyCode || 0;
             if (code === 13) playTactileClick(true);
             else if (code === 37 || code === 38 || code === 39 || code === 40) playTactileClick(false);
             if (getSetting('suite_menu_ambient') && !playerActiveFlag && !ambientOscs.length) {
                 syncMenuAmbientAudio();
-            }
-
-            // Цветные кнопки пульта Hisense (403 Красная, 404 Зелёная, 405 Жёлтая, 406 Синяя)
-            if (getSetting('suite_color_keys') && !playerActiveFlag && !$('.modal').length && !$('.selectbox').length) {
-                if (code === 403) {
-                    e.preventDefault();
-                    openAiSearchHub();
-                } else if (code === 404) {
-                    e.preventDefault();
-                    openSuiteSection('anime');
-                } else if (code === 405) {
-                    e.preventDefault();
-                    openSuiteSection('dorama');
-                } else if (code === 406) {
-                    e.preventDefault();
-                    openQuickHub();
-                }
             }
         }, true);
 
@@ -6303,8 +7412,12 @@
         window[PLUGIN_ID + '_loaded'] = true;
 
         initStorageDefaults();
+        if (getSetting('suite_force_tmdb') && Lampa.Storage.get('source', 'tmdb') !== 'tmdb') {
+            Lampa.Storage.set('source', 'tmdb');
+        }
         absorbKeyFromScriptUrl();
         registerSectionComponent();
+        registerLibraryComponent();
         addSettings();
         applyStyles();
         initAnimeBackgroundEngine();
@@ -6316,6 +7429,20 @@
         initHomeQuickTiles();
         initUiSounds();
         syncMenuAndHeader();
+
+        // Фильтрация отмеченных фильмов на Главной/category_full + бейджи статуса в ручном поиске
+        if (Lampa.Listener && Lampa.Listener.follow) {
+            Lampa.Listener.follow('activity', function (e) {
+                if (e && e.type === 'start') {
+                    setTimeout(applyDomCatalogFilters, 300);
+                    setTimeout(applyDomCatalogFilters, 1200);
+                }
+            });
+        }
+        setInterval(applyDomCatalogFilters, 1500);
+
+        // Авто-возврат из «Просмотрено» в «Смотрю», если вышел новый сезон
+        setTimeout(checkWatchedNewSeasons, 8000);
 
         // Радар новинок при запуске (через 6 секунд после старта, чтобы не тормозить загрузку)
         if (getSetting('suite_mod_personal') && getSetting('suite_radar_on_start')) {
