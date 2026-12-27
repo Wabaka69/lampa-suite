@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.2.0';
+    var PLUGIN_VERSION = '4.2.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -833,6 +833,10 @@
             voice: (extra && typeof extra.voice === 'string') ? extra.voice : (prev.voice || ''),
             hasNewEp: (extra && typeof extra.hasNewEp === 'boolean') ? extra.hasNewEp : (status === 'watching' ? !!prev.hasNewEp : false),
             hasNewSeason: (extra && typeof extra.hasNewSeason === 'boolean') ? extra.hasNewSeason : (status === 'watching' ? !!prev.hasNewSeason : false),
+            lastSeasonWatched: prev.lastSeasonWatched || 0,
+            lastEpWatched: prev.lastEpWatched || 0,
+            watchedCount: prev.watchedCount || 0,
+            promptedWatched: (extra && typeof extra.promptedWatched === 'boolean') ? extra.promptedWatched : !!prev.promptedWatched,
             updatedAt: Date.now()
         };
         map[key] = entry;
@@ -841,6 +845,85 @@
         if (status === 'watching') notify('▶️ «' + title + '» → в «Смотрю» (скрыто из подборок)');
         else if (status === 'watched') notify('✅ «' + title + '» → в «Просмотрено» (скрыто везде, кроме поиска)');
         else if (status === 'ignored') notify('🚫 «' + title + '» скрыто из всех подборок');
+    }
+
+    function parseEpisodeFromPlayData(playData) {
+        var sNum = 0;
+        var eNum = 0;
+        if (playData) {
+            if (parseInt(playData.season, 10) > 0) sNum = parseInt(playData.season, 10);
+            if (parseInt(playData.episode, 10) > 0) eNum = parseInt(playData.episode, 10);
+        }
+        if (!eNum) {
+            var rawTitle = '';
+            if (playData && playData.title) rawTitle += String(playData.title) + ' ';
+            var domName = document.querySelector('.player-info__name');
+            if (domName && domName.textContent) rawTitle += String(domName.textContent);
+
+            var mSE = rawTitle.match(/S(\d+)\s*E(\d+)/i);
+            if (mSE) {
+                sNum = parseInt(mSE[1], 10) || sNum;
+                eNum = parseInt(mSE[2], 10) || 0;
+            }
+            if (!eNum) {
+                var mRu = rawTitle.match(/(\d+)\s*сезон[^0-9]{0,20}(\d+)\s*сер/i);
+                if (mRu) {
+                    sNum = parseInt(mRu[1], 10) || sNum;
+                    eNum = parseInt(mRu[2], 10) || 0;
+                }
+            }
+            if (!eNum) {
+                var mEp = rawTitle.match(/(?:серия|эпизод|ep\.?|episode)\s*(\d+)/i);
+                if (mEp) eNum = parseInt(mEp[1], 10) || 0;
+            }
+            if (!eNum) {
+                var mEp2 = rawTitle.match(/(\d+)\s*(?:серия|эпизод)/i);
+                if (mEp2) eNum = parseInt(mEp2[1], 10) || 0;
+            }
+        }
+        return { season: sNum, episode: eNum };
+    }
+
+    function formatEpisodeProgress(entry) {
+        if (!entry) return '';
+        if (entry.lastEpWatched > 0) {
+            if (entry.lastSeasonWatched > 1) return 'S' + entry.lastSeasonWatched + 'E' + entry.lastEpWatched;
+            if (entry.episodes > 0) return entry.lastEpWatched + ' из ' + entry.episodes;
+            return 'Серия ' + entry.lastEpWatched;
+        }
+        if (entry.watchedCount > 0) {
+            if (entry.episodes > 0) return entry.watchedCount + ' из ' + entry.episodes;
+            return 'Серий: ' + entry.watchedCount;
+        }
+        return '';
+    }
+
+    function recordWatchedEpisode(movie, epInfo) {
+        if (!movie || !movie.id) return '';
+        var key = String(movie.id);
+        var cur = getLibraryItem(movie.id);
+        if (!cur) {
+            setMovieStatus(movie, 'watching', { silent: true });
+        }
+        var map = getLibraryMap();
+        var entry = map[key];
+        if (!entry) return '';
+
+        entry.watchedCount = (entry.watchedCount || 0) + 1;
+        if (epInfo && epInfo.episode > 0) {
+            entry.lastEpWatched = epInfo.episode;
+            entry.lastSeasonWatched = epInfo.season || entry.lastSeasonWatched || 1;
+        }
+        entry.hasNewEp = false;
+        entry.updatedAt = Date.now();
+        if (movie.number_of_episodes && movie.number_of_episodes > (entry.episodes || 0)) {
+            entry.episodes = movie.number_of_episodes;
+        }
+        if (movie.number_of_seasons && movie.number_of_seasons > (entry.seasons || 0)) {
+            entry.seasons = movie.number_of_seasons;
+        }
+        saveLibraryMap(map);
+        return formatEpisodeProgress(entry);
     }
 
     function setMovieVoice(movie, voiceStr) {
@@ -3303,6 +3386,12 @@
             else if (libItem.status === 'watched') badges.push('<span class="lampa-suite-badge lampa-suite-badge--digital">✓ Просмотрено</span>');
             else if (libItem.status === 'ignored') badges.push('<span class="lampa-suite-badge lampa-suite-badge--cinema">🚫 Скрыто</span>');
         }
+        if (libItem && libItem.media === 'tv') {
+            var epProgCard = formatEpisodeProgress(libItem);
+            if (epProgCard) {
+                badges.push('<span class="lampa-suite-badge lampa-suite-badge--time">📺 ' + epProgCard + '</span>');
+            }
+        }
         if (libItem && libItem.voice) {
             badges.push('<span class="lampa-suite-badge lampa-suite-badge--voice">🎙 ' + libItem.voice + '</span>');
         }
@@ -4761,8 +4850,10 @@
                         var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
                         var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
                         var pillHtml = '';
+                        var epProg = (it.media === 'tv') ? formatEpisodeProgress(it) : '';
                         if (it.hasNewSeason) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--season">🔥 Новый сезон!</div>';
                         else if (it.hasNewEp) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--watching">🆕 Новая серия</div>';
+                        else if (epProg) pillHtml = '<div class="lampa-suite-status-pill">▶ ' + epProg + (it.voice ? ' • ' + it.voice : '') + '</div>';
                         else if (it.voice) pillHtml = '<div class="lampa-suite-status-pill">🎙 ' + it.voice + '</div>';
 
                         var card = $(
@@ -6269,14 +6360,43 @@
         var reachedWatchedPct = false;
         var postCreditNotified = false;
         var manualPicOverride = false;
+        var currentPlayData = null;
+        var epRecordedThisPlay = false;
+        var hadNextEpInPlay = false;
 
-        Lampa.Player.listener.follow('start', function () {
+        function hasNextEpisodeNow() {
+            var nextBtn = document.querySelector('.player-panel__next');
+            if (nextBtn && !nextBtn.classList.contains('hide') && nextBtn.style.display !== 'none') {
+                return true;
+            }
+            try {
+                if (Lampa.PlayerPlaylist && Lampa.PlayerPlaylist.get) {
+                    var pl = Lampa.PlayerPlaylist.get();
+                    if (Array.isArray(pl) && pl.length > 1) {
+                        var curUrl = currentPlayData && currentPlayData.url ? currentPlayData.url : '';
+                        if (curUrl) {
+                            for (var i = 0; i < pl.length - 1; i++) {
+                                if (pl[i] && pl[i].url === curUrl) return true;
+                            }
+                        } else {
+                            return true;
+                        }
+                    }
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        Lampa.Player.listener.follow('start', function (playData) {
             playerActiveFlag = true;
             nextEpCanceled = false;
             autoWatchingDone = false;
             reachedWatchedPct = false;
             postCreditNotified = false;
             manualPicOverride = false;
+            currentPlayData = playData || null;
+            epRecordedThisPlay = false;
+            hadNextEpInPlay = hasNextEpisodeNow();
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
             resetPlayerHudAutoHide();
@@ -6365,9 +6485,20 @@
                         autoWatchingDone = true;
                     }
 
-                    // 2. Отмечаем 88%+ просмотра для запроса «Просмотрено» при закрытии
-                    if (video.duration && video.duration > 300 && (video.currentTime / video.duration) >= 0.88) {
+                    // 2. Отслеживаем наличие следующей серии и прогресс (85%+ = серия просмотрена)
+                    if (hasNextEpisodeNow()) hadNextEpInPlay = true;
+
+                    if (video.duration && video.duration > 300 && (video.currentTime / video.duration) >= 0.85) {
                         reachedWatchedPct = true;
+                        var isPlayingTv = !!(lastOpenedMovie && (lastOpenedMovie.first_air_date || lastOpenedMovie.number_of_seasons || (lastOpenedMovie.name && !lastOpenedMovie.title)));
+                        if (isPlayingTv && !epRecordedThisPlay && lastOpenedMovie && lastOpenedMovie.id) {
+                            epRecordedThisPlay = true;
+                            var epInfo = parseEpisodeFromPlayData(currentPlayData);
+                            var progText = recordWatchedEpisode(lastOpenedMovie, epInfo);
+                            if (progText) {
+                                notify('📺 Прогресс обновлён: ' + progText);
+                            }
+                        }
                     }
 
                     // 3. Напоминание о сцене после титров на 92% фильма
@@ -6403,23 +6534,46 @@
 
             if (getSetting('suite_auto_status') && reachedWatchedPct && lastOpenedMovie && lastOpenedMovie.id) {
                 var finishedMovie = lastOpenedMovie;
-                var stNow = getMovieStatus(finishedMovie.id);
-                if (stNow !== 'watched') {
-                    setTimeout(function () {
-                        Lampa.Select.show({
-                            title: '✅ Отметить «' + (finishedMovie.title || finishedMovie.name || '') + '» как просмотрено?',
-                            items: [
-                                { title: '✅ Да, перенести в «Просмотрено»', yes: true },
-                                { title: 'Нет, оставить в «Смотрю»', yes: false }
-                            ],
-                            onSelect: function (s) {
-                                if (s.yes) setMovieStatus(finishedMovie, 'watched');
-                                Lampa.Controller.toggle('content');
-                            },
-                            onBack: function () { Lampa.Controller.toggle('content'); }
-                        });
-                    }, 700);
-                }
+                var wasHadNext = hadNextEpInPlay;
+                var isTvFin = !!(finishedMovie.first_air_date || finishedMovie.number_of_seasons || (finishedMovie.name && !finishedMovie.title));
+
+                setTimeout(function () {
+                    // Если Lampa сама переключила на следующую серию — ничего не спрашиваем!
+                    if (playerActiveFlag) return;
+                    var libEntry = getLibraryItem(finishedMovie.id);
+                    if (libEntry && (libEntry.status === 'watched' || libEntry.promptedWatched)) return;
+
+                    if (isTvFin) {
+                        // Для сериалов/аниме/дорам спрашиваем ТОЛЬКО на реальном финале!
+                        if (wasHadNext) return;
+                        var isEnded = finishedMovie.status === 'Ended' || finishedMovie.status === 'Canceled';
+                        var totalEps = finishedMovie.number_of_episodes || (libEntry ? libEntry.episodes : 0) || 0;
+                        var doneEps = libEntry ? Math.max(libEntry.lastEpWatched || 0, libEntry.watchedCount || 0) : 0;
+                        var reachedEndCount = totalEps > 0 && doneEps >= totalEps;
+                        if (!isEnded && !reachedEndCount) return;
+                    }
+
+                    Lampa.Select.show({
+                        title: '✅ Отметить «' + (finishedMovie.title || finishedMovie.name || '') + '» как просмотрено?',
+                        items: [
+                            { title: '✅ Да, перенести в «Просмотрено»', yes: true },
+                            { title: 'Нет, оставить в «Смотрю»', yes: false }
+                        ],
+                        onSelect: function (s) {
+                            if (s.yes) {
+                                setMovieStatus(finishedMovie, 'watched');
+                            } else {
+                                var m = getLibraryMap();
+                                if (m[String(finishedMovie.id)]) {
+                                    m[String(finishedMovie.id)].promptedWatched = true;
+                                    saveLibraryMap(m);
+                                }
+                            }
+                            Lampa.Controller.toggle('content');
+                        },
+                        onBack: function () { Lampa.Controller.toggle('content'); }
+                    });
+                }, 1200);
             }
         });
     }
