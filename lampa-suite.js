@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.0';
+    var PLUGIN_VERSION = '5.0.1';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -1546,8 +1546,8 @@
             // Опущенное, скруглённое капсульное боковое меню (строго внутри .wrap__left — НЕ обрезается и НЕ наезжает)
             s.push('.wrap__left { overflow: visible !important; }');
             s.push('.wrap__content { padding-left: 0.65em !important; box-sizing: border-box !important; }');
-            s.push('.menu { margin: 0.85em 0.25em !important; width: calc(100% - 0.5em) !important; max-width: 100% !important; border-radius: 26px !important; background: rgba(8, 17, 18, 0.94) !important; border: 1.5px solid rgba(229, 184, 105, 0.42) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important; padding: 0.65em 0.42em !important; }');
-            s.push('.menu__item { border-radius: 14px !important; margin: 0.14em 0 !important; padding: 0.55em 0.65em !important; border: 1px solid transparent !important; color: #e5e7eb !important; }');
+            s.push('.menu { margin: 0.7em 0.25em !important; width: calc(100% - 0.5em) !important; max-width: 100% !important; border-radius: 26px !important; background: rgba(8, 17, 18, 0.94) !important; border: 1.5px solid rgba(229, 184, 105, 0.42) !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5) !important; padding: 0.5em 0.42em !important; }');
+            s.push('.menu__item { border-radius: 14px !important; margin: 0.08em 0 !important; padding: 0.44em 0.65em !important; border: 1px solid transparent !important; color: #e5e7eb !important; }');
             s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: ' + mainGrad + ' !important; color: ' + focusText + ' !important; border-color: #e5b869 !important; box-shadow: 0 0 12px ' + focusRing + ' !important; transform: none !important; }');
             s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg, .menu__item.hover .menu__ico svg { color: ' + focusText + ' !important; }');
 
@@ -5410,7 +5410,25 @@
                 );
             }
 
-            // 7 - Смотрю (внутри также История и Продолжить просмотр)
+            // 7 - Новости (Пульс 24ч — Взлёт дня)
+            addMenuBtn(
+                menuList,
+                'lampa_suite_news',
+                'Новости',
+                '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>',
+                openPulse24hMenu
+            );
+
+            // 8 - Игра (Угадай фильм / аниме по 1 кадру)
+            addMenuBtn(
+                menuList,
+                'lampa_suite_quiz_btn',
+                'Игра',
+                '<circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle>',
+                openFrameQuizMenu
+            );
+
+            // 9 - Смотрю (внутри также История и Продолжить просмотр)
             addMenuBtn(
                 menuList,
                 'lampa_suite_watching',
