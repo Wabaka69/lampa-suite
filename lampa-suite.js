@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.2.2';
+    var PLUGIN_VERSION = '4.2.3';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -864,7 +864,7 @@
             var domName = document.querySelector('.player-info__name');
             if (domName && domName.textContent) rawTitle += String(domName.textContent);
 
-            var mSE = rawTitle.match(/S(\d+)\s*E(\d+)/i);
+            var mSE = rawTitle.match(/S(\d+)[\s:._-]*E(\d+)/i);
             if (mSE) {
                 sNum = parseInt(mSE[1], 10) || sNum;
                 eNum = parseInt(mSE[2], 10) || 0;
@@ -883,6 +883,10 @@
             if (!eNum) {
                 var mEp2 = rawTitle.match(/(\d+)\s*(?:серия|эпизод)/i);
                 if (mEp2) eNum = parseInt(mEp2[1], 10) || 0;
+            }
+            if (!sNum) {
+                var mSn = rawTitle.match(/сезон\s*(\d+)|(\d+)\s*сезон/i);
+                if (mSn) sNum = parseInt(mSn[1] || mSn[2], 10) || 0;
             }
         }
         return { season: sNum, episode: eNum };
@@ -6662,13 +6666,32 @@
                     if (libEntry && (libEntry.status === 'watched' || libEntry.promptedWatched)) return;
 
                     if (isTvFin) {
-                        // Для сериалов/аниме/дорам спрашиваем ТОЛЬКО на реальном финале!
+                        // Для сериалов/аниме/дорам спрашиваем ТОЛЬКО на реальной финальной серии ПОСЛЕДНЕГО сезона!
                         if (wasHadNext) return;
                         var isEnded = finishedMovie.status === 'Ended' || finishedMovie.status === 'Canceled';
+                        if (!isEnded) return;
+                        var totalSeasons = finishedMovie.number_of_seasons || (libEntry ? libEntry.seasons : 0) || 1;
+                        var curSeason = (libEntry && libEntry.lastSeasonWatched) ? libEntry.lastSeasonWatched : 0;
+                        var curEp = (libEntry && libEntry.lastEpWatched) ? libEntry.lastEpWatched : 0;
                         var totalEps = finishedMovie.number_of_episodes || (libEntry ? libEntry.episodes : 0) || 0;
-                        var doneEps = libEntry ? Math.max(libEntry.lastEpWatched || 0, libEntry.watchedCount || 0) : 0;
-                        var reachedEndCount = totalEps > 0 && doneEps >= totalEps;
-                        if (!isEnded && !reachedEndCount) return;
+                        var doneEps = libEntry ? Math.max(curEp, libEntry.watchedCount || 0) : 0;
+
+                        if (totalSeasons > 1) {
+                            // Если сезонов больше 1 — НИКОГДА не спрашиваем на 1-м, 2-м и т.д. сезоне!
+                            if (!curSeason || curSeason < totalSeasons) return;
+                            var finalSeasonEps = 0;
+                            if (Array.isArray(finishedMovie.seasons)) {
+                                for (var si = 0; si < finishedMovie.seasons.length; si++) {
+                                    if (finishedMovie.seasons[si] && finishedMovie.seasons[si].season_number === totalSeasons) {
+                                        finalSeasonEps = finishedMovie.seasons[si].episode_count || 0;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!finalSeasonEps || !curEp || curEp < finalSeasonEps) return;
+                        } else {
+                            if (!totalEps || doneEps < totalEps) return;
+                        }
                     }
 
                     Lampa.Select.show({
