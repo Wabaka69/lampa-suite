@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.2.3';
+    var PLUGIN_VERSION = '5.0.0';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -17,6 +17,11 @@
     var STORAGE_SEARCH_HIST = 'lampa_suite_search_hist_v1';
     var STORAGE_ANILIST_CACHE = 'lampa_suite_anilist_cache_v1';
     var STORAGE_SEASON_CHECK = 'lampa_suite_season_check_ts';
+    var STORAGE_CUSTOM_BG_SHOWS = 'lampa_suite_custom_bg_v1';
+    var STORAGE_TR_CACHE = 'lampa_suite_tr_cache_v1';
+    var STORAGE_AWARDS_CACHE = 'lampa_suite_awards_cache_v1';
+    var STORAGE_AI_SHOWCASES = 'lampa_suite_ai_showcases_v1';
+    var STORAGE_QUIZ_RECORD = 'lampa_suite_quiz_record_v1';
     var MAOMAO_WINTER_BG_URL = 'https://wabaka69.github.io/lampa-suite/bg-maomao-winter.jpg';
 
     var ANIME_BG_SHOWS = [
@@ -54,6 +59,10 @@
         suite_bg_interval: '45',
         suite_bg_dim: 'mid',
         suite_snowfall: true,
+        suite_season_fx: 'auto',
+        suite_boot_intro: true,
+        suite_ram_boost: true,
+        suite_hero_banner: true,
         suite_custom_bg_url: '',
         suite_home_tiles: false,
         suite_rating_traffic: true,
@@ -86,6 +95,8 @@
         suite_card_trailer: false,
         suite_clean_card_buttons: true,
         suite_antispoiler: false,
+        suite_card_ambilight: true,
+        suite_auto_translate: false,
 
         // Модуль 5: Персональное
         suite_radar_on_start: true,
@@ -94,6 +105,8 @@
         suite_player_clean_badges: true,
         suite_player_pause_dim: true,
         suite_player_autohide: true,
+        suite_pause_xray: true,
+        suite_player_num_seek: true,
         suite_audio_mode: 'night',
         suite_video_picture: 'hdr',
         suite_auto_picture: true,
@@ -1278,7 +1291,7 @@
 
         // Дополнительно догружаем постеры у первых 10 карточек каждой видимой ленты
         var activeWrap = document.querySelector('.activity--active') || document;
-        var lines = activeWrap.querySelectorAll('.items-line');
+        var lines = activeWrap.querySelectorAll('.items-line:not([data-suite-expanded="1"])');
         for (var l = 0; l < lines.length; l++) {
             var imgs = lines[l].querySelectorAll('.card img[data-src]');
             for (var m = 0; m < imgs.length && m < 10; m++) {
@@ -1288,15 +1301,28 @@
                     img.setAttribute('src', dsrc);
                 }
             }
+            if (imgs.length) lines[l].setAttribute('data-suite-expanded', '1');
         }
     }
 
+    var lastDomFilterSig = '';
+
     // Скрытие отмеченных фильмов на Главной/category_full, очистка Shots/Продолжить + бейджи в поиске
-    function applyDomCatalogFilters() {
+    function applyDomCatalogFilters(forceRun) {
+        if (playerActiveFlag) return;
         var act = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
         var comp = act ? (act.component || '') : '';
         var isSearch = (comp === 'search' || (act && String(act.url || '').indexOf('search/') === 0));
-        var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite');
+        var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite' || comp === 'lampa_suite_quiz' || comp === 'lampa_suite_ai_grid');
+        if (isLibrary) return;
+
+        var activeCardsCount = document.querySelectorAll('.activity--active .card').length;
+        var activeLinesCount = comp === 'main' ? document.querySelectorAll('.activity--active .items-line').length : 0;
+        var libSigLen = Object.keys(getLibraryMap()).length + getBlacklist().length;
+        var sig = comp + ':' + activeCardsCount + ':' + activeLinesCount + ':' + libSigLen;
+        if (!forceRun && sig === lastDomFilterSig && activeCardsCount > 0) return;
+        lastDomFilterSig = sig;
+
         var needRefocus = false;
         var removedTopRow = false;
 
@@ -1530,11 +1556,11 @@
             s.push('.items-line__body { padding-top: 0.2em !important; }');
             s.push('.items-line__title { font-weight: 700 !important; color: #ffffff !important; border-left: 3.5px solid #e5b869 !important; padding-left: 0.5em !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important; }');
 
-            // Карточки: золотая рамка фокуса (без гигантской белой обводки и без сдвига на заголовок!)
+            // Карточки: золотая рамка фокуса (без box-shadow на неактивных постерах для 60fps на Hisense VIDAA!)
             s.push('.card__view, .card__img { border-radius: 14px !important; }');
-            s.push('.card__view { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.52) !important; }');
+            s.push('.card__view { box-shadow: none !important; }');
             s.push('.card__view::after { top: -2px !important; left: -2px !important; right: -2px !important; bottom: -2px !important; border-radius: 14px !important; border: 2.5px solid transparent !important; box-shadow: none !important; }');
-            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.015) !important; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72) !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.015) !important; box-shadow: none !important; }');
             s.push('.card.focus .card__view::after, .card.hover .card__view::after { border-color: #e5b869 !important; box-shadow: 0 0 0 1.5px ' + focusRing + ' !important; }');
 
             // Расположение бейджей как на концепте: рейтинг ВВЕРХУ СЛЕВА, TV/Фильм ВВЕРХУ СПРАВА — НЕ перекрывают дату серий внизу!
@@ -1572,10 +1598,10 @@
             s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: #ffffff !important; color: #0a0a0c !important; transform: none !important; }');
             s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg { color: #0a0a0c !important; }');
 
-            // Карточки фильмов в стиле Apple TV+
-            s.push('.card__view, .card__img { border-radius: 16px !important; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42) !important; }');
+            // Карточки фильмов в стиле Apple TV+ (без тяжёлого resting box-shadow)
+            s.push('.card__view, .card__img { border-radius: 16px !important; box-shadow: none !important; }');
             s.push('.card__view::after { border-radius: 16px !important; border-width: 2px !important; }');
-            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.04) !important; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92), 0 12px 28px rgba(0, 0, 0, 0.65) !important; }');
+            s.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.03) !important; box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.92) !important; }');
             s.push('.card.focus .card__view::after { border-color: rgba(255, 255, 255, 0.95) !important; }');
             s.push('.card__vote { border-radius: 999px !important; background: rgba(15, 18, 28, 0.90) !important; padding: 0.18em 0.52em !important; font-weight: 700 !important; border: 1px solid rgba(255,255,255,0.2) !important; }');
             s.push('.card__type, .card__quality { border-radius: 999px !important; }');
@@ -1856,6 +1882,10 @@
             css.push('video, .player-video video, .player-video__video { filter: contrast(1.16) saturate(1.28) brightness(1.05) !important; -webkit-filter: contrast(1.16) saturate(1.28) brightness(1.05) !important; }');
         } else if (vidPic === 'hdr_vivid') {
             css.push('video, .player-video video, .player-video__video { filter: contrast(1.24) saturate(1.38) brightness(1.07) !important; -webkit-filter: contrast(1.24) saturate(1.38) brightness(1.07) !important; }');
+        } else if (vidPic === 'upscale_cinema') {
+            css.push('video, .player-video video, .player-video__video { filter: url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04) !important; -webkit-filter: url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04) !important; }');
+        } else if (vidPic === 'upscale_anime') {
+            css.push('video, .player-video video, .player-video__video { filter: url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10) !important; -webkit-filter: url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10) !important; }');
         } else if (vidPic === 'anime') {
             css.push('video, .player-video video, .player-video__video { filter: saturate(1.30) contrast(1.10) !important; -webkit-filter: saturate(1.30) contrast(1.10) !important; }');
         } else if (vidPic === 'shadows') {
@@ -1869,22 +1899,72 @@
         // Полностью скрываем нативный снег Lampa (оставляем только наш поверх всех карточек!)
         css.push('.snow, .snowfall, .snowflakes, .winter-snow, .new-year-snow, canvas.snow, #snow, body > canvas { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }');
 
-        // Новогодний фон (7 аниме + арт Мао Мао) и НАШ лёгкий CSS-снегопад ПОВЕРХ всех карточек (без backdrop-filter)
-        css.push('@keyframes lampaSuiteSnowA { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.92; } 90% { opacity: 0.72; } 100% { transform: translate3d(26px, 104vh, 0); opacity: 0; } }');
-        css.push('@keyframes lampaSuiteSnowB { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.88; } 90% { opacity: 0.68; } 100% { transform: translate3d(-22px, 104vh, 0); opacity: 0; } }');
-        css.push('#lampa-suite-bg-stage { position: fixed; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; opacity: 1; transition: opacity 0.35s ease; }');
-        css.push('.lampa-suite-bg-layer { position: absolute; inset: 0; background-size: cover; background-position: right 18%; background-repeat: no-repeat; opacity: 0; transition: opacity 1.1s ease; }');
+        // Фоны и лёгкие сезонные эффекты (16 GPU-частиц, без box-shadow и backdrop-filter, contain: layout style paint)
+        css.push('@keyframes lampaSuiteSnowA { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.90; } 90% { opacity: 0.68; } 100% { transform: translate3d(26px, 104vh, 0); opacity: 0; } }');
+        css.push('@keyframes lampaSuiteSnowB { 0% { transform: translate3d(0, -24px, 0); opacity: 0; } 10% { opacity: 0.85; } 90% { opacity: 0.62; } 100% { transform: translate3d(-22px, 104vh, 0); opacity: 0; } }');
+        css.push('@keyframes lampaSuitePetal { 0% { transform: translate3d(0, -24px, 0) rotate(0deg); opacity: 0; } 12% { opacity: 0.86; } 88% { opacity: 0.72; } 100% { transform: translate3d(42px, 104vh, 0) rotate(220deg); opacity: 0; } }');
+        css.push('@keyframes lampaSuiteFirefly { 0% { transform: translate3d(0, 0, 0); opacity: 0.12; } 50% { transform: translate3d(18px, -28px, 0); opacity: 0.92; } 100% { transform: translate3d(-12px, -54px, 0); opacity: 0.12; } }');
+        css.push('#lampa-suite-bg-stage { position: fixed; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; opacity: 1; transition: opacity 0.35s ease; contain: layout style paint; }');
+        css.push('.lampa-suite-bg-layer { position: absolute; inset: 0; background-size: cover; background-position: right 18%; background-repeat: no-repeat; opacity: 0; transition: opacity 1.1s ease; will-change: opacity; }');
         css.push('.lampa-suite-bg-layer.active { opacity: 1; }');
         css.push('#lampa-suite-bg-vignette { position: absolute; inset: 0; pointer-events: none; }');
         css.push('#lampa-suite-bg-bokeh { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 78% 12%, rgba(229, 184, 105, 0.16) 0%, transparent 42%), radial-gradient(circle at 18% 25%, rgba(220, 38, 38, 0.12) 0%, transparent 38%), radial-gradient(circle at 86% 86%, rgba(16, 185, 129, 0.10) 0%, transparent 40%); }');
-        css.push('#lampa-suite-snow { position: fixed; inset: 0; z-index: 9990 !important; pointer-events: none !important; overflow: hidden; }');
+        css.push('#lampa-suite-snow { position: fixed; inset: 0; z-index: 9990 !important; pointer-events: none !important; overflow: hidden; contain: layout style paint; }');
         css.push('.lampa-suite-flake { position: absolute; top: -14px; border-radius: 999px; will-change: transform; }');
         css.push('.lampa-suite-flake--a { animation: lampaSuiteSnowA linear infinite; }');
         css.push('.lampa-suite-flake--b { animation: lampaSuiteSnowB linear infinite; }');
+        css.push('.lampa-suite-flake--petal { border-radius: 75% 0 75% 0 !important; animation: lampaSuitePetal linear infinite; }');
+        css.push('.lampa-suite-flake--leaf { border-radius: 60% 10% 60% 10% !important; animation: lampaSuitePetal linear infinite; }');
+        css.push('.lampa-suite-flake--firefly { top: auto; animation: lampaSuiteFirefly ease-in-out infinite; }');
+        css.push('body.lampa-suite-player-on .lampa-suite-flake, body.lampa-suite-fx-paused .lampa-suite-flake { animation-play-state: paused !important; }');
         // Полностью скрываем фоновые карточки Lampa, чтобы наш аниме-фон НЕ пропадал через 5 секунд!
         css.push('body.lampa-suite-bg-on .background, body.lampa-suite-bg-on .background * { display: none !important; opacity: 0 !important; visibility: hidden !important; }');
         css.push('body.lampa-suite-bg-paused #lampa-suite-bg-stage { opacity: 0 !important; visibility: hidden !important; }');
         css.push('body.lampa-suite-player-on #lampa-suite-snow { opacity: 0 !important; visibility: hidden !important; }');
+
+        // v5.0.0: Boot Intro, Hero Banner, Ambilight, X-Ray, Quiz
+        css.push('#lampa-suite-boot { position: fixed; inset: 0; z-index: 99998; background: #071011; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; opacity: 1; transition: opacity 0.48s ease; }');
+        css.push('#lampa-suite-boot.hide { opacity: 0; }');
+        css.push('.lampa-suite-boot-logo { font-size: 3.1em; font-weight: 900; letter-spacing: 0.22em; color: #e5b869; border: 2px solid #e5b869; border-radius: 999px; padding: 0.18em 0.85em; }');
+        css.push('.lampa-suite-boot-sub { margin-top: 0.9em; font-size: 1.05em; font-weight: 700; color: #ffffff; letter-spacing: 0.04em; }');
+        css.push('.lampa-suite-boot-meta { margin-top: 0.4em; font-size: 0.88em; color: #10b981; font-weight: 600; }');
+
+        css.push('.lampa-suite-ambilight .full-start__button { border-color: var(--suite-card-accent, rgba(229,184,105,0.45)) !important; }');
+        css.push('.lampa-suite-ambilight .full-start-new__poster img, .lampa-suite-ambilight .full-start__poster img { border: 2px solid var(--suite-card-accent, #e5b869) !important; }');
+
+        css.push('#lampa-suite-xray-btn { position: fixed; top: 1.4em; right: 1.6em; z-index: 9995; display: none; padding: 0.5em 1.05em; border-radius: 999px; background: rgba(7, 16, 17, 0.94); border: 1.5px solid #e5b869; color: #f4cb77; font-size: 0.92em; font-weight: 800; cursor: pointer; }');
+        css.push('#lampa-suite-xray-btn.focus, #lampa-suite-xray-btn:hover { background: linear-gradient(135deg, #dc2626, #991b1b); color: #ffffff; }');
+
+        css.push('.lampa-suite-roadmap { display: flex; flex-wrap: wrap; gap: 0.35em; align-items: center; margin-top: 0.42em; }');
+        css.push('.lampa-suite-rm-pill { font-size: 0.72em; font-weight: 700; padding: 0.14em 0.5em; border-radius: 6px; background: rgba(7, 16, 17, 0.90); border: 1px solid rgba(229, 184, 105, 0.36); color: #e5e7eb; }');
+        css.push('.lampa-suite-rm-pill.done { background: rgba(6, 78, 59, 0.90); border-color: #10b981; color: #ffffff; }');
+        css.push('.lampa-suite-rm-pill.cur { background: rgba(153, 27, 27, 0.90); border-color: #e5b869; color: #ffffff; }');
+        css.push('.lampa-suite-badge--award { background: rgba(120, 53, 15, 0.85); color: #f4cb77; border: 1px solid #e5b869; }');
+        css.push('.lampa-suite-badge--oracle { background: rgba(7, 16, 17, 0.92); color: #10b981; border: 1px solid #10b981; }');
+
+        css.push('.lampa-suite-hero-wrap { margin: 0.4em 1.2em 0.8em 1.2em; border-radius: 20px; overflow: hidden; position: relative; min-height: 14.5em; background: #071011; border: 1.5px solid rgba(229, 184, 105, 0.45); display: flex; align-items: flex-end; }');
+        css.push('.lampa-suite-hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center 22%; opacity: 0.88; }');
+        css.push('.lampa-suite-hero-grad { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7,16,17,0.95) 0%, rgba(7,16,17,0.72) 48%, rgba(7,16,17,0.18) 100%), linear-gradient(180deg, rgba(7,16,17,0.12) 0%, rgba(7,16,17,0.88) 100%); }');
+        css.push('.lampa-suite-hero-body { position: relative; z-index: 2; padding: 1.15em 1.4em; max-width: 68%; }');
+        css.push('.lampa-suite-hero-kicker { font-size: 0.72em; font-weight: 800; letter-spacing: 0.1em; color: #e5b869; text-transform: uppercase; margin-bottom: 0.25em; }');
+        css.push('.lampa-suite-hero-title { font-size: 1.65em; font-weight: 900; color: #ffffff; line-height: 1.12; margin-bottom: 0.28em; }');
+        css.push('.lampa-suite-hero-meta { font-size: 0.82em; color: #10b981; font-weight: 700; margin-bottom: 0.35em; }');
+        css.push('.lampa-suite-hero-desc { font-size: 0.82em; color: #e5e7eb; line-height: 1.3; margin-bottom: 0.75em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }');
+        css.push('.lampa-suite-hero-btns { display: flex; flex-wrap: wrap; gap: 0.5em; }');
+        css.push('.lampa-suite-hero-btn { padding: 0.44em 1.05em; border-radius: 999px; background: rgba(8, 22, 21, 0.94); border: 1px solid rgba(229, 184, 105, 0.5); color: #ffffff; font-size: 0.82em; font-weight: 700; cursor: pointer; }');
+        css.push('.lampa-suite-hero-btn.focus, .lampa-suite-hero-btn:hover { background: linear-gradient(135deg, #dc2626, #991b1b) !important; border-color: #e5b869 !important; color: #ffffff !important; }');
+
+        css.push('.lampa-suite-quiz-wrap { padding: 0.8em 1.6em 1.8em 1.6em; }');
+        css.push('.lampa-suite-quiz-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6em; color: #f4cb77; font-weight: 800; font-size: 0.98em; }');
+        css.push('.lampa-suite-quiz-frame { position: relative; width: 100%; max-width: 48em; height: 21em; margin: 0 auto 0.75em auto; border-radius: 18px; overflow: hidden; border: 2px solid #e5b869; background: #071011; }');
+        css.push('.lampa-suite-quiz-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }');
+        css.push('.lampa-suite-quiz-bar { height: 6px; max-width: 48em; margin: 0 auto 0.85em auto; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; }');
+        css.push('.lampa-suite-quiz-bar-fill { height: 100%; background: #e5b869; width: 100%; transition: width 0.25s linear; }');
+        css.push('.lampa-suite-quiz-opts { display: flex; flex-wrap: wrap; gap: 0.65em; max-width: 48em; margin: 0 auto; justify-content: center; }');
+        css.push('.lampa-suite-quiz-opt { flex: 1 1 46%; min-width: 14em; padding: 0.75em 1em; border-radius: 14px; background: rgba(8, 22, 21, 0.94); border: 1.5px solid rgba(229, 184, 105, 0.45); color: #ffffff; font-size: 0.95em; font-weight: 700; text-align: center; cursor: pointer; }');
+        css.push('.lampa-suite-quiz-opt.focus, .lampa-suite-quiz-opt:hover { border-color: #ffffff; background: rgba(220, 38, 38, 0.88); }');
+        css.push('.lampa-suite-quiz-opt.ok { background: #065f46 !important; border-color: #10b981 !important; color: #ffffff !important; }');
+        css.push('.lampa-suite-quiz-opt.bad { background: #7f1d1d !important; border-color: #dc2626 !important; color: #ffffff !important; }');
 
         // Чистая шапка: оставляем ТОЛЬКО ИИ, Quick Hub, Поиск, Настройки и часы (убираем 🔔, 👤, 🔄, 🌙 и др.)
         if (getSetting('suite_clean_header')) {
@@ -1985,10 +2065,11 @@
         // Эффект фокуса (для tokyo_winter / tokyo_jade оставляем фирменную золотую рамку без перезаписи белым свечением)
         if (fullSkin !== 'tokyo_winter' && fullSkin !== 'tokyo_jade') {
             if (focusStyle === 'glow') {
-                var glowColor = accent || 'rgba(255, 255, 255, 0.55)';
-                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.05); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px ' + glowColor + ' !important; transition: transform 0.2s ease, box-shadow 0.2s ease; }');
+                var glowColor = accent || 'rgba(255, 255, 255, 0.75)';
+                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.03); transition: transform 0.12s ease; }');
+                css.push('.card.focus .card__view::after, .card.hover .card__view::after { border-color: ' + glowColor + ' !important; }');
             } else if (focusStyle === 'zoom') {
-                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.07); transition: transform 0.2s ease; }');
+                css.push('.card.focus .card__view, .card.hover .card__view { transform: scale(1.05); transition: transform 0.12s ease; }');
             } else if (focusStyle === 'minimal') {
                 css.push('.card.focus .card__view, .card.hover .card__view { transform: none !important; box-shadow: none !important; }');
             }
@@ -2212,10 +2293,152 @@
         });
     }
 
+    function getCustomBgShows() {
+        var arr = Lampa.Storage.get(STORAGE_CUSTOM_BG_SHOWS, []);
+        return Array.isArray(arr) ? arr : [];
+    }
+
+    function saveCustomBgShows(arr) {
+        Lampa.Storage.set(STORAGE_CUSTOM_BG_SHOWS, Array.isArray(arr) ? arr : []);
+    }
+
+    function isCustomBgShow(movieId) {
+        var list = getCustomBgShows();
+        var idStr = String(movieId);
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id) === idStr) return true;
+        }
+        return false;
+    }
+
+    function toggleCustomBgShow(movie) {
+        if (!movie || !movie.id) return;
+        var list = getCustomBgShows();
+        var idStr = String(movie.id);
+        var idx = -1;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id) === idStr) { idx = i; break; }
+        }
+        if (idx !== -1) {
+            list.splice(idx, 1);
+            saveCustomBgShows(list);
+            bgPlaylist = buildBgPlaylist(getCachedBgPool());
+            notify('🖼️ Убрано из ротации ваших обоев');
+            return;
+        }
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        var media = isTv ? 'tv' : 'movie';
+        var title = movie.title || movie.name || 'Обои';
+        notify('🖼️ Загружаем лучшие HD-кадры для обоев...');
+        fetchTmdb(media + '/' + movie.id + '/images?include_image_language=null,en,ja,ru', 0, function (res) {
+            var backs = (res && Array.isArray(res.backdrops)) ? res.backdrops.slice() : [];
+            var filtered = backs.filter(function (b) { return b && b.file_path && (!b.width || b.width >= 960); });
+            if (!filtered.length) filtered = backs.filter(function (b) { return b && b.file_path; });
+            filtered.sort(function (a, b) {
+                var an = a.iso_639_1 === null ? 1 : 0;
+                var bn = b.iso_639_1 === null ? 1 : 0;
+                if (an !== bn) return bn - an;
+                return (b.vote_average || 0) - (a.vote_average || 0);
+            });
+            var urls = [];
+            for (var k = 0; k < filtered.length && urls.length < 4; k++) {
+                urls.push(Lampa.TMDB.image('t/p/w1280' + filtered[k].file_path));
+            }
+            if (!urls.length && movie.backdrop_path) {
+                urls.push(Lampa.TMDB.image('t/p/w1280' + movie.backdrop_path));
+            }
+            if (!urls.length) {
+                notify('Не найдены подходящие HD-кадры в TMDB');
+                return;
+            }
+            list.unshift({ id: movie.id, media: media, title: title, urls: urls });
+            if (list.length > 20) list = list.slice(0, 20);
+            saveCustomBgShows(list);
+            bgPlaylist = buildBgPlaylist(getCachedBgPool());
+            showBgUrl(urls[0]);
+            notify('🖼️ Добавлено в мои обои: «' + title + '» (' + urls.length + ' кадра)');
+        }, function () {
+            notify('Ошибка загрузки кадров из TMDB');
+        });
+    }
+
+    function resolveSeasonFx() {
+        var mode = getSetting('suite_season_fx') || 'auto';
+        if (mode === 'off' || !getSetting('suite_snowfall')) return 'off';
+        if (mode !== 'auto') return mode;
+        var m = new Date().getMonth(); // 0..11
+        if (m === 11 || m === 0 || m === 1) return 'winter';
+        if (m >= 2 && m <= 4) return 'spring';
+        if (m >= 5 && m <= 7) return 'summer';
+        return 'autumn';
+    }
+
+    function rebuildSeasonParticles() {
+        if (!bgSnowEl) return;
+        var season = resolveSeasonFx();
+        bgSnowEl.innerHTML = '';
+        if (season === 'off' || getSetting('suite_reduce_motion')) {
+            bgSnowEl.style.display = 'none';
+            return;
+        }
+        bgSnowEl.style.display = 'block';
+        var count = 16; // Оптимально для Hisense VIDAA 9.09 — ровно 16 GPU-частиц без box-shadow
+        var frag = document.createDocumentFragment();
+        for (var i = 0; i < count; i++) {
+            var p = document.createElement('span');
+            p.style.left = ((i * 19 + 5) % 96) + '%';
+            if (season === 'spring') {
+                p.className = 'lampa-suite-flake lampa-suite-flake--petal';
+                var ps = (i % 3 === 0) ? 8 : 6;
+                p.style.width = ps + 'px';
+                p.style.height = Math.round(ps * 0.72) + 'px';
+                p.style.background = (i % 4 === 0) ? 'rgba(244, 203, 119, 0.75)' : 'rgba(255, 183, 197, 0.80)';
+                p.style.animationDuration = (9 + (i % 6) * 1.6) + 's';
+                p.style.animationDelay = (-(i * 0.9) % 12) + 's';
+            } else if (season === 'summer') {
+                p.className = 'lampa-suite-flake lampa-suite-flake--firefly';
+                var fs = (i % 3 === 0) ? 5 : 4;
+                p.style.width = fs + 'px';
+                p.style.height = fs + 'px';
+                p.style.top = (25 + (i * 13) % 68) + '%';
+                p.style.background = (i % 3 === 0) ? 'rgba(16, 185, 129, 0.82)' : 'rgba(244, 203, 119, 0.88)';
+                p.style.animationDuration = (5 + (i % 5) * 1.4) + 's';
+                p.style.animationDelay = (-(i * 0.7) % 8) + 's';
+            } else if (season === 'autumn') {
+                p.className = 'lampa-suite-flake lampa-suite-flake--leaf';
+                var ls = (i % 3 === 0) ? 9 : 7;
+                p.style.width = ls + 'px';
+                p.style.height = Math.round(ls * 0.65) + 'px';
+                p.style.background = (i % 3 === 0) ? 'rgba(220, 38, 38, 0.82)' : (i % 2 === 0 ? 'rgba(229, 184, 105, 0.84)' : 'rgba(234, 88, 12, 0.78)');
+                p.style.animationDuration = (9 + (i % 6) * 1.5) + 's';
+                p.style.animationDelay = (-(i * 0.85) % 11) + 's';
+            } else {
+                p.className = 'lampa-suite-flake ' + (i % 2 === 0 ? 'lampa-suite-flake--a' : 'lampa-suite-flake--b');
+                var size = (i % 5 === 0) ? 5 : (i % 2 === 0 ? 3 : 2);
+                p.style.width = size + 'px';
+                p.style.height = size + 'px';
+                p.style.background = (i % 4 === 0) ? 'rgba(244, 203, 119, 0.84)' : 'rgba(255, 255, 255, 0.82)';
+                p.style.animationDuration = (8 + (i % 6) * 1.5) + 's';
+                p.style.animationDelay = (-(i * 0.85) % 11) + 's';
+            }
+            frag.appendChild(p);
+        }
+        bgSnowEl.appendChild(frag);
+    }
+
     function buildBgPlaylist(pool) {
         var pack = getSetting('suite_bg_pack') || 'all_winter';
         var result = [];
         if (pack === 'off') return result;
+        var customList = getCustomBgShows();
+        if (pack === 'my_custom_wallpapers') {
+            customList.forEach(function (entry) {
+                if (entry && Array.isArray(entry.urls)) {
+                    entry.urls.forEach(function (u) { result.push(u); });
+                }
+            });
+            return result.length ? result : [MAOMAO_WINTER_BG_URL];
+        }
         if (pack === 'custom') {
             var customUrl = (getSetting('suite_custom_bg_url') || '').trim();
             result.push(customUrl || MAOMAO_WINTER_BG_URL);
@@ -2230,6 +2453,12 @@
         }
         if (pack === 'all_winter') {
             result.push(MAOMAO_WINTER_BG_URL);
+            // Подмешиваем пользовательские обои в общую ротацию
+            customList.forEach(function (entry) {
+                if (entry && Array.isArray(entry.urls) && entry.urls[0]) {
+                    result.push(entry.urls[0]);
+                }
+            });
             if (pool) {
                 for (var round = 0; round < 4; round++) {
                     for (var s = 0; s < ANIME_BG_SHOWS.length; s++) {
@@ -2278,21 +2507,8 @@
 
         bgSnowEl = document.createElement('div');
         bgSnowEl.id = 'lampa-suite-snow';
-        for (var i = 0; i < 26; i++) {
-            var flake = document.createElement('span');
-            flake.className = 'lampa-suite-flake ' + (i % 2 === 0 ? 'lampa-suite-flake--a' : 'lampa-suite-flake--b');
-            var size = (i % 6 === 0) ? 5 : (i % 3 === 0 ? 4 : (i % 2 === 0 ? 3 : 2));
-            var isGold = (i % 5 === 0);
-            flake.style.width = size + 'px';
-            flake.style.height = size + 'px';
-            flake.style.left = ((i * 17 + 4) % 98) + '%';
-            flake.style.background = isGold ? 'rgba(244, 203, 119, 0.85)' : 'rgba(255, 255, 255, 0.82)';
-            flake.style.boxShadow = isGold ? '0 0 6px rgba(229, 184, 105, 0.65)' : '0 0 4px rgba(255, 255, 255, 0.55)';
-            flake.style.animationDuration = (7 + (i % 7) * 1.45) + 's';
-            flake.style.animationDelay = (-(i * 0.8) % 11) + 's';
-            bgSnowEl.appendChild(flake);
-        }
         document.body.appendChild(bgSnowEl);
+        rebuildSeasonParticles();
     }
 
     function applyBgVignette() {
@@ -2350,7 +2566,8 @@
         applyBgVignette();
 
         var pack = getSetting('suite_bg_pack') || 'all_winter';
-        var snowOn = !!getSetting('suite_snowfall') && !getSetting('suite_reduce_motion') && pack !== 'off';
+        var snowOn = resolveSeasonFx() !== 'off' && !getSetting('suite_reduce_motion') && pack !== 'off';
+        rebuildSeasonParticles();
         if (bgSnowEl) bgSnowEl.style.display = snowOn ? 'block' : 'none';
         if (bgBokehEl) bgBokehEl.style.display = snowOn ? 'block' : 'none';
 
@@ -2636,7 +2853,11 @@
         });
 
         var items = [
-            { title: '🎲 Кино-рулетка и Игры (Психолог, Баттл, Тиндер)', subtitle: 'Быстрый выбор фильма на вечер', special: 'games' },
+            { title: '🎲 Кино-рулетка и Игры (Психолог, Баттл, Тиндер, Квиз)', subtitle: 'Быстрый выбор фильма и игра по кадрам', special: 'games' },
+            { title: '🚀 Пульс 24ч — Взлёт дня', subtitle: 'Свежие прорывы последних суток', special: 'pulse' },
+            { title: '📰 Еженедельный ИИ-Дайджест премьер', subtitle: 'Что смотреть в эти выходные', special: 'digest' },
+            { title: '🤖 Мои ИИ-витрины (генератор одной фразой)', subtitle: 'Сохранённые полки по вашему описанию', special: 'ai_showcases' },
+            { title: '🖼️ Витрина дня (Hero-слайдер)', subtitle: 'Топ-5 хитов дня в кинотеатральном стиле', special: 'hero' },
             { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Найдите любой фильм, включая Просмотрено', special: 'quick_search' },
             { title: '🤖 ИИ-Советник (Gemini AI — спроси что посмотреть)', subtitle: 'Свободный запрос своими словами → 5 точных рекомендаций', special: 'ai_advisor' },
             { title: '🔍 ИИ-Поиск по сюжету / воспоминанию', subtitle: 'Опиши сцену — ИИ найдёт название и откроет карточку', special: 'ai_plot' },
@@ -2668,6 +2889,10 @@
                     openGamesHub();
                     return;
                 }
+                if (selected.special === 'pulse') { openPulse24hMenu(); return; }
+                if (selected.special === 'digest') { openWeeklyAiDigest(); return; }
+                if (selected.special === 'ai_showcases') { openSavedAiShowcases(); return; }
+                if (selected.special === 'hero') { openHeroShowcaseModal(); return; }
                 if (selected.special === 'quick_search') {
                     openQuickSearchChips();
                     return;
@@ -3069,6 +3294,7 @@
         Lampa.Select.show({
             title: '🎲 Рулетка и Игры',
             items: [
+                { title: '🎯 Угадай фильм / аниме по 1 кадру (4K-игра)', subtitle: '15 сек таймер, комбо и таблица рекордов', act: 'quiz' },
                 { title: '🧠 Кино-психолог (4 вопроса → 3 попадания)', subtitle: 'Угадаю, что ты хочешь посмотреть прямо сейчас', act: 'psychologist' },
                 { title: '🌟 Фильм дня', subtitle: 'Ежедневная топовая рекомендация', act: 'day' },
                 { title: '🎲 Кино-рулетка (по жанрам и Избранному)', subtitle: 'Мгновенный случайный фильм', act: 'roulette' },
@@ -3077,7 +3303,8 @@
                 { title: '🙈 Слепой выбор (Blind Date)', subtitle: 'Выбор по описанию без названия и постера', act: 'blind' }
             ],
             onSelect: function (sel) {
-                if (sel.act === 'psychologist') openCinemaPsychologist();
+                if (sel.act === 'quiz') openFrameQuizMenu();
+                else if (sel.act === 'psychologist') openCinemaPsychologist();
                 else if (sel.act === 'day') openMovieOfTheDay();
                 else if (sel.act === 'battle') openMovieBattle();
                 else if (sel.act === 'tinder') openMovieTinder();
@@ -3365,21 +3592,39 @@
 
     function openCardSuiteMenu(movie, render) {
         var isTv = !!(movie.name && !movie.title);
+        var isAnime = detectMovieCategory(movie).isAnime;
         var title = movie.title || movie.name || 'Без названия';
         var blText = isBlacklisted(movie.id) ? '✅ Убрать из Чёрного списка' : '🚫 В Чёрный список (Не предлагать)';
+        var bgBtnText = isCustomBgShow(movie.id) ? '🖼️ Убрать из моих обоев' : '🖼️ Добавить в мои обои (4 HD-кадра)';
         var existingNote = getNotes()[movie.id] || '';
+        var rawDescr = String(movie.overview || '');
 
         var suiteItems = [
             { title: '🤖 Спросить ИИ об этом фильме (без спойлеров)', subtitle: 'Главная фишка, кому зайдёт, вердикт Gemini AI', act: 'ai_review' }
         ];
+        if (needsRussianTranslation(rawDescr)) {
+            suiteItems.push({
+                title: '🌐 Перевести описание на русский (ИИ)',
+                subtitle: 'Кэшируется локально на ТВ',
+                act: 'translate'
+            });
+        }
         if (isTv) {
             suiteItems.push({
-                title: '📖 Вспомнить прошлые сезоны (ИИ-пересказ)',
-                subtitle: 'Кратко напомнить сюжет без спойлеров к новому сезону',
+                title: '📖 Пересказ до твоей серии (ИИ — 0% спойлеров вперёд)',
+                subtitle: 'Учитывает твой прогресс из «Смотрю»',
                 act: 'ai_recap'
             });
         }
         suiteItems.push({ title: '📌 Статус (Смотрю / Просмотрено / Не интересно / Озвучка)', subtitle: 'Управление видимостью в каталогах', act: 'status' });
+        suiteItems.push({ title: bgBtnText, subtitle: 'Добавить/убрать из ротации фонов на ТВ', act: 'custom_bg' });
+        if (isAnime || isTv) {
+            suiteItems.push({ title: '🧭 Связи аниме (AniList: Приквел / Сиквел / OVA)', subtitle: 'Мгновенный переход в TMDB-карточку', act: 'al_relations' });
+        }
+        if (isAnime) {
+            suiteItems.push({ title: '✂️ Гид без филлеров', subtitle: 'Канон / филлер по сериям и аркам', act: 'fillers' });
+        }
+        suiteItems.push({ title: '🏆 Награды и номинации', subtitle: 'Оскар, Канны, Эмми, Anime Awards', act: 'awards' });
         suiteItems.push({ title: '🎧 Саундтреки (OST) и композитор', subtitle: 'Главная тема, опенинг/эндинг и автор музыки', act: 'ost' });
         suiteItems.push({
             title: '🧩 Объяснить концовку (ИИ — СПОЙЛЕРЫ!)',
@@ -3398,6 +3643,16 @@
             onSelect: function (sel) {
                 if (sel.act === 'status') {
                     openMovieStatusMenu(movie, render);
+                } else if (sel.act === 'translate') {
+                    translateCardOverview(movie, render, false);
+                } else if (sel.act === 'custom_bg') {
+                    toggleCustomBgShow(movie);
+                } else if (sel.act === 'al_relations') {
+                    openAnimeRelationsMenu(movie);
+                } else if (sel.act === 'fillers') {
+                    openFillerGuideModal(movie);
+                } else if (sel.act === 'awards') {
+                    openCardAwardsModal(movie);
                 } else if (sel.act === 'ost') {
                     openCardOstModal(movie);
                 } else if (sel.act === 'ai_review') {
@@ -3507,6 +3762,18 @@
             badges.push('<span class="lampa-suite-badge lampa-suite-badge--note">📝 ' + note + '</span>');
         }
 
+        // Мгновенный бейдж наград (из локальной базы хитов + кэша ИИ)
+        var awBadge = getCachedAwardBadge(movie.id);
+        if (awBadge) {
+            badges.push('<span class="lampa-suite-badge lampa-suite-badge--award">' + awBadge + '</span>');
+        }
+
+        // Оракул онгоингов: «Целиком через N дн.»
+        var oracleText = computeOngoingOracle(movie);
+        if (oracleText) {
+            badges.push('<span class="lampa-suite-badge lampa-suite-badge--oracle">⏳ ' + oracleText + '</span>');
+        }
+
         // Экспресс-вердикт «Стоит ли смотреть?»
         if (getSetting('suite_card_verdict')) {
             var vText = buildExpressVerdict(movie);
@@ -3515,9 +3782,12 @@
             }
         }
 
-        if (!badges.length) return;
+        // Дорожная карта сезонов: S1 (12) ✓ • S2 (12) ▶ • S3
+        var roadmapHtml = buildSeasonRoadmapHtml(movie, libItem);
 
-        var barHtml = '<div class="lampa-suite-card-bar" style="margin-top: 0.6em; margin-bottom: 0.4em;">' + badges.join('') + '</div>';
+        if (!badges.length && !roadmapHtml) return;
+
+        var barHtml = '<div class="lampa-suite-card-bar" style="margin-top: 0.6em; margin-bottom: 0.4em;">' + badges.join('') + roadmapHtml + '</div>';
         var target = render.find('.full-start-new__details, .full-start__details').first();
         if (target.length) {
             target.after(barHtml);
@@ -3766,6 +4036,12 @@
 
             // Логотип вместо текстового заголовка
             loadCardLogo(movie, render);
+
+            // Динамический Ambilight / Material You под цвет постера
+            applyCardAmbilight(movie, render);
+
+            // Авто-перевод иностранных описаний (из кэша всегда мгновенно; через ИИ если включено)
+            applyCachedOrAutoTranslation(movie, render);
 
             // Кнопки в карточке фильма
             var btnContainer = render.find('.full-start-new__buttons, .full-start__buttons').first();
@@ -4102,7 +4378,10 @@
             folders: getFolders(),
             notes: getNotes(),
             library: getLibraryMap(),
-            searchHist: getSearchHistory()
+            searchHist: getSearchHistory(),
+            customBgShows: getCustomBgShows(),
+            aiShowcases: getSavedAiShowcases(),
+            quizRecord: Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 })
         };
         Object.keys(DEFAULTS).forEach(function (k) {
             payload.settings[k] = getSetting(k);
@@ -4141,6 +4420,9 @@
                 if (parsed.notes && typeof parsed.notes === 'object') Lampa.Storage.set(STORAGE_NOTES, parsed.notes);
                 if (parsed.library && typeof parsed.library === 'object') saveLibraryMap(parsed.library);
                 if (Array.isArray(parsed.searchHist)) Lampa.Storage.set(STORAGE_SEARCH_HIST, parsed.searchHist);
+                if (Array.isArray(parsed.customBgShows)) Lampa.Storage.set(STORAGE_CUSTOM_BG_SHOWS, parsed.customBgShows);
+                if (Array.isArray(parsed.aiShowcases)) Lampa.Storage.set(STORAGE_AI_SHOWCASES, parsed.aiShowcases);
+                if (parsed.quizRecord && typeof parsed.quizRecord === 'object') Lampa.Storage.set(STORAGE_QUIZ_RECORD, parsed.quizRecord);
                 applyStyles();
                 syncMenuAndHeader();
                 notify('✅ Бэкап Lampa Suite успешно импортирован!');
@@ -4184,9 +4466,16 @@
                 { title: '📺 ТВ МОДС (IPTV)', subtitle: 'Запустить каналы из MODS\'s', act: 'mods_tv' },
                 { title: '▶️ Смотрю', subtitle: 'Активный список + календарь на неделю', act: 'watching' },
                 { title: '✅ Просмотрено', subtitle: 'Статистика и архив (скрыто из подборок)', act: 'watched' },
+                { title: '🖼️ Витрина дня (Hero-слайдер)', subtitle: 'Топ-5 хитов дня в кинотеатральном формате', act: 'hero' },
+                { title: '🚀 Пульс 24ч — Взлёт дня', subtitle: 'Прорывы последних суток (день vs неделя)', act: 'pulse' },
+                { title: '🎯 Угадай по 1 кадру (4K-игра)', subtitle: 'Аниме / Фильмы / Сериалы / Дорамы с таймером', act: 'quiz' },
+                { title: '📰 Еженедельный ИИ-Дайджест', subtitle: 'Свежие премьеры недели + разбор «что смотреть»', act: 'digest' },
+                { title: '🤖 ИИ-Витрина одной фразой', subtitle: 'Создать и сохранить личную полку из 12 тайтлов', act: 'ai_showcase' },
+                { title: '🧹 Очистка памяти ТВ (RAM Boost)', subtitle: 'Выгрузить скрытые экраны и подрезать кэш', act: 'ram_boost' },
+                { title: '📡 Тест сети и скорости (мс / Мбит/с)', subtitle: 'Пинг TMDB / AniList / Gemini / GitHub', act: 'speedtest' },
                 { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Найти фильм без долгого набора', act: 'quick_search' },
-                { title: '🖼️ Сменить новогодний фон (7 аниме)', subtitle: 'Мгновенно переключить на следующий кадр', act: 'bg_next' },
-                { title: '🌟 Картинка видео (HDR+ / пресеты)', subtitle: 'Усилить контраст и сочность на плеере', act: 'pic_preset' },
+                { title: '🖼️ Сменить обои (7 аниме + мои)', subtitle: 'Мгновенно переключить на следующий кадр', act: 'bg_next' },
+                { title: '🌟 Картинка видео (HDR+ / 4K Upscale)', subtitle: 'Контраст, сочность и SVG резкость', act: 'pic_preset' },
                 { title: '🤖 ИИ-Советник (Спроси Gemini AI)', subtitle: 'Подбор фильмов/аниме по любому описанию', act: 'ai_adv' },
                 { title: '🔍 ИИ-Поиск по сюжету', subtitle: 'Найти фильм или аниме по воспоминанию', act: 'ai_plot' },
                 { title: '🎨 Сменить оболочку (TOKYO+ NEW YEAR / JADE / Vision)', subtitle: 'Полная переделка всего интерфейса', act: 'skin' },
@@ -4204,6 +4493,13 @@
                 if (sel.act === 'mods_tv') openModsTvIptv();
                 else if (sel.act === 'watching') openLibraryScreen('watching');
                 else if (sel.act === 'watched') openLibraryScreen('watched');
+                else if (sel.act === 'hero') openHeroShowcaseModal();
+                else if (sel.act === 'pulse') openPulse24hMenu();
+                else if (sel.act === 'quiz') openFrameQuizMenu();
+                else if (sel.act === 'digest') openWeeklyAiDigest();
+                else if (sel.act === 'ai_showcase') openSavedAiShowcases();
+                else if (sel.act === 'ram_boost') runVidaaRamBoost(true);
+                else if (sel.act === 'speedtest') openNetworkSpeedTest();
                 else if (sel.act === 'quick_search') openQuickSearchChips();
                 else if (sel.act === 'bg_next') rotateAnimeBackgroundNow(true);
                 else if (sel.act === 'pic_preset') openPlayerPictureMenu();
@@ -4779,6 +5075,12 @@
                         return;
                     }
                     self.build(readyRows);
+                    if (getSetting('suite_hero_banner') && readyRows[0] && Array.isArray(readyRows[0].results)) {
+                        var heroPool = readyRows[0].results.filter(function (x) { return x && !x.lampa_suite_more && x.backdrop_path; }).slice(0, 5);
+                        if (heroPool.length) {
+                            renderSectionHeroBanner(self.render(), heroPool, cfg.title, cfg.media);
+                        }
+                    }
                     expandVisibleLineCards(self);
                     setTimeout(decorateMoreCards, 60);
                     setTimeout(function () {
@@ -5311,6 +5613,7 @@
                     sao: '🗡️ SAO (Мастера меча онлайн)',
                     deathnote: '📓 Тетрадь смерти',
                     naruto: '🍥 Наруто',
+                    my_custom_wallpapers: '⭐ Только мои добавленные обои',
                     custom: '🔗 Свой URL обоев',
                     off: 'Без фоновых обоев'
                 },
@@ -5346,8 +5649,39 @@
 
         Lampa.SettingsApi.addParam({
             component: SUB_UI,
+            param: {
+                name: 'suite_season_fx',
+                type: 'select',
+                values: {
+                    auto: '🔄 Авто по месяцу (Зима/Весна/Лето/Осень)',
+                    winter: '❄️ Зима (снег + золото)',
+                    spring: '🌸 Весна (лепестки сакуры)',
+                    summer: '✨ Лето (золотые светлячки)',
+                    autumn: '🍁 Осень (кленовые листья)',
+                    off: 'Выключено'
+                },
+                default: DEFAULTS.suite_season_fx
+            },
+            field: { name: '🌸 Живые времена года (16 GPU-частиц)', description: 'Лёгкий эффект без box-shadow, ставится на паузу при видео' },
+            onChange: syncAnimeBackground
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
+            param: { name: 'suite_boot_intro', type: 'trigger', default: DEFAULTS.suite_boot_intro },
+            field: { name: '🎇 Консольное интро TOKYO+ при старте', description: 'Короткая заставка 1.6 сек + вечерняя сводка «Смотрю»' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
+            param: { name: 'suite_hero_banner', type: 'trigger', default: DEFAULTS.suite_hero_banner },
+            field: { name: '🖼️ Hero-баннер вверху разделов', description: 'Крупный слайдер хитов над первой лентой в Фильмах/Аниме/Дорамах' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
             param: { name: 'suite_snowfall', type: 'trigger', default: DEFAULTS.suite_snowfall },
-            field: { name: '❄️ Новогодний снегопад и боке', description: 'Лёгкие CSS-снежинки и тёплый блик (без лагов на VIDAA)' },
+            field: { name: 'Включить сезонные частицы', description: 'Главный выключатель снега / сакуры / светлячков / листьев' },
             onChange: syncAnimeBackground
         });
 
@@ -5604,6 +5938,8 @@
                 values: {
                     hdr: '🌟 HDR+ Boost (контраст и сочность)',
                     hdr_vivid: '💎 HDR+ Кино Макс (усиленный)',
+                    upscale_cinema: '⚡ Кино 4K Резкость + HDR+ (SVG Sharpen)',
+                    upscale_anime: '⚡ Аниме 4K Контур + Vivid (SVG Sharpen)',
                     off: 'Стандартная картинка',
                     anime: '🌸 Аниме Vivid (сочные цвета)',
                     shadows: '🔦 Вытянуть тени (для тёмных сцен)',
@@ -5647,6 +5983,18 @@
             component: SUB_PLAYER,
             param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
             field: { name: 'Автоскрытие панели через 5 сек', description: 'Полностью скрывает панель плеера при бездействии' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_pause_xray', type: 'trigger', default: DEFAULTS.suite_pause_xray },
+            field: { name: '🎬 X-Ray на паузе (Кто в кадре)', description: 'Через 1.5 сек паузы показывает кнопку со списком актёров' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_player_num_seek', type: 'trigger', default: DEFAULTS.suite_player_num_seek },
+            field: { name: '🔢 Перемотка цифрами 0–9 (как YouTube)', description: '1 = 10%, 5 = 50%, 9 = 90%, 0 = в начало' }
         });
 
         Lampa.SettingsApi.addParam({
@@ -5756,6 +6104,18 @@
             field: { name: 'Кнопка «Трейлер» в карточке', description: 'Быстрый запуск официального трейлера из TMDB' }
         });
 
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_card_ambilight', type: 'trigger', default: DEFAULTS.suite_card_ambilight },
+            field: { name: '🎨 Динамический Ambilight в карточке', description: 'Подстраивает акцент кнопок под доминирующий цвет постера' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_CARDS,
+            param: { name: 'suite_auto_translate', type: 'trigger', default: DEFAULTS.suite_auto_translate },
+            field: { name: '🌐 Авто-перевод иностранных описаний (ИИ)', description: 'Переводит английские описания на русский и кэширует на ТВ' }
+        });
+
         // =====================================================================
         // 4. ПОДРАЗДЕЛ: ИИ (GEMINI AI)
         // =====================================================================
@@ -5800,6 +6160,20 @@
             param: { name: 'suite_ai_open_taste', type: 'button' },
             field: { name: '🎯 ИИ-Подборка под мой вкус', description: 'Анализирует историю просмотров и находит 5 скрытых хитов' },
             onChange: openAiPersonalCurator
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_AI,
+            param: { name: 'suite_ai_open_showcase', type: 'button' },
+            field: { name: '🤖 Мои ИИ-витрины (генератор одной фразой)', description: 'Создать и сохранить полку из 12 тайтлов по вайбу' },
+            onChange: openSavedAiShowcases
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_AI,
+            param: { name: 'suite_ai_open_digest', type: 'button' },
+            field: { name: '📰 Еженедельный ИИ-Дайджест премьер', description: 'Сводка свежих фильмов, дорам и аниме на выходные' },
+            onChange: openWeeklyAiDigest
         });
 
         // =====================================================================
@@ -5861,6 +6235,12 @@
 
         Lampa.SettingsApi.addParam({
             component: SUB_MODULES,
+            param: { name: 'suite_ram_boost', type: 'trigger', default: DEFAULTS.suite_ram_boost },
+            field: { name: '🧹 Авто-очистка памяти (Hisense VIDAA RAM Boost)', description: 'Каждые 6 переходов выгружает скрытые старые экраны и подрезает кэши' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
             param: { name: 'suite_mod_ui', type: 'trigger', default: DEFAULTS.suite_mod_ui },
             field: { name: 'Модуль: Интерфейс и Оболочки', description: 'Вкл/Выкл все стили интерфейса' },
             onChange: applyStyles
@@ -5901,6 +6281,20 @@
             param: { name: 'suite_btn_hub', type: 'button' },
             field: { name: '⚡ Открыть Quick Hub', description: 'Быстрый доступ ко всем функциям Lampa Suite' },
             onChange: openQuickHub
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_SYSTEM,
+            param: { name: 'suite_btn_ram_boost', type: 'button' },
+            field: { name: '🧹 Очистка памяти ТВ (RAM Boost)', description: 'Освободить RAM телевизора Hisense VIDAA прямо сейчас' },
+            onChange: function () { runVidaaRamBoost(true); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_SYSTEM,
+            param: { name: 'suite_btn_speedtest', type: 'button' },
+            field: { name: '📡 Тест сети и скорости (мс / Мбит/с)', description: 'Пинг TMDB / AniList / Gemini / GitHub и замер канала' },
+            onChange: openNetworkSpeedTest
         });
 
         Lampa.SettingsApi.addParam({
@@ -6145,8 +6539,8 @@
     }
 
     function scanCardsForOngoingBadges() {
-        if (!getSetting('suite_ongoing_badges')) return;
-        var cards = document.querySelectorAll('.card:not(.lampa-suite-more-card):not([data-suite-ep-checked])');
+        if (playerActiveFlag || !getSetting('suite_ongoing_badges')) return;
+        var cards = document.querySelectorAll('.activity--active .card:not(.lampa-suite-more-card):not([data-suite-ep-checked])');
         for (var i = 0; i < cards.length; i++) {
             var el = cards[i];
             el.setAttribute('data-suite-ep-checked', '1');
@@ -6164,13 +6558,16 @@
         pumpOngoingQueue();
     }
 
-    // --- РЕЙТИНГ-СВЕТОФОР НА ПОСТЕРАХ ---
+    // --- РЕЙТИНГ-СВЕТОФОР НА ПОСТЕРАХ (ОПТИМИЗИРОВАН ПОД HISENSE VIDAA 9.09) ---
     var ratingTimer = null;
-    function colorizeAllRatings() {
+    function colorizeAllRatings(forceAll) {
+        if (playerActiveFlag && !forceAll) return;
         var enabled = !!getSetting('suite_rating_traffic');
-        var nodes = document.querySelectorAll('.card__vote');
+        var selector = forceAll ? '.card__vote' : '.activity--active .card__vote:not([data-suite-rated="1"])';
+        var nodes = document.querySelectorAll(selector);
         for (var i = 0; i < nodes.length; i++) {
             var el = nodes[i];
+            el.setAttribute('data-suite-rated', '1');
             el.classList.remove('lampa-rate-gold', 'lampa-rate-green', 'lampa-rate-yellow', 'lampa-rate-red');
             if (!enabled) continue;
             var val = parseFloat((el.textContent || '').replace(',', '.'));
@@ -6185,13 +6582,15 @@
 
     function initRatingTrafficLight() {
         if (!window.MutationObserver) return;
+        var target = document.querySelector('.activitys') || document.body;
         var obs = new MutationObserver(function () {
+            if (playerActiveFlag) return;
             if (!getSetting('suite_rating_traffic') && !getSetting('suite_ongoing_badges')) return;
             if (ratingTimer) clearTimeout(ratingTimer);
-            ratingTimer = setTimeout(colorizeAllRatings, 220);
+            ratingTimer = setTimeout(function () { colorizeAllRatings(false); }, 450);
         });
-        obs.observe(document.body, { childList: true, subtree: true });
-        setTimeout(colorizeAllRatings, 1000);
+        obs.observe(target, { childList: true, subtree: true });
+        setTimeout(function () { colorizeAllRatings(true); }, 1000);
     }
 
     // --- ПЛЕЕР PRO: ОЧИСТКА ТЕХ-БЕЙДЖЕЙ, ЗАТЕМНЕНИЕ ПАУЗЫ, АВТОСКРЫТИЕ 5 СЕК, НОЧНОЙ ЗВУК, ОБРАТНЫЙ ОТСЧЁТ ---
@@ -6201,8 +6600,19 @@
     var audioCtxRef = null;
     var playerHudTimer = null;
     var playerActiveFlag = false;
+    var manualPicOverride = false;
+    var lastHudPingTs = 0;
+    var xrayBtnEl = null;
+    var xrayPauseTimer = null;
+    var streamStartTs = 0;
+    var streamTtfbMs = 0;
+    var streamStallCount = 0;
 
     function resetPlayerHudAutoHide() {
+        var now = Date.now();
+        var wasHidden = document.body.classList.contains('lampa-suite-hud-hidden');
+        if (!wasHidden && now - lastHudPingTs < 500) return;
+        lastHudPingTs = now;
         document.body.classList.remove('lampa-suite-hud-hidden');
         if (playerHudTimer) {
             clearTimeout(playerHudTimer);
@@ -6328,12 +6738,41 @@
     }
 
     var videoFilterWatchId = null;
+    var videoFilterWatchTicks = 0;
+
+    function ensureVideoSharpenSvg() {
+        if (document.getElementById('lampa-suite-svg-filters')) return;
+        var svgNs = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(svgNs, 'svg');
+        svg.setAttribute('id', 'lampa-suite-svg-filters');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        svg.style.position = 'absolute';
+        svg.style.width = '0';
+        svg.style.height = '0';
+        svg.style.pointerEvents = 'none';
+        svg.innerHTML =
+            '<defs>' +
+                '<filter id="lampa-suite-sharpen-mild">' +
+                    '<feConvolveMatrix order="3" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0" preserveAlpha="true" />' +
+                '</filter>' +
+                '<filter id="lampa-suite-sharpen-anime">' +
+                    '<feConvolveMatrix order="3" kernelMatrix="0 -0.55 0 -0.55 3.2 -0.55 0 -0.55 0" preserveAlpha="true" />' +
+                '</filter>' +
+            '</defs>';
+        document.body.appendChild(svg);
+    }
 
     function applyInlineVideoPicture() {
         var vidPic = getSetting('suite_video_picture');
+        if (vidPic === 'upscale_cinema' || vidPic === 'upscale_anime') {
+            ensureVideoSharpenSvg();
+        }
         var f = 'none';
         if (vidPic === 'hdr') f = 'contrast(1.16) saturate(1.28) brightness(1.05)';
         else if (vidPic === 'hdr_vivid') f = 'contrast(1.24) saturate(1.38) brightness(1.07)';
+        else if (vidPic === 'upscale_cinema') f = 'url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04)';
+        else if (vidPic === 'upscale_anime') f = 'url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10)';
         else if (vidPic === 'anime') f = 'saturate(1.30) contrast(1.10)';
         else if (vidPic === 'shadows') f = 'brightness(1.22) contrast(0.95)';
         else if (vidPic === 'warm') f = 'sepia(0.16) saturate(1.12) brightness(0.97)';
@@ -6349,10 +6788,12 @@
     function openPlayerPictureMenu() {
         var cur = getSetting('suite_video_picture');
         Lampa.Select.show({
-            title: '🎨 Пресет картинки (Видео / HDR+)',
+            title: '🎨 Пресет картинки (Видео / HDR+ / 4K Upscale)',
             items: [
                 { title: (cur === 'hdr' ? '✅ ' : '') + '🌟 HDR+ Boost (контраст и сочность)', val: 'hdr' },
                 { title: (cur === 'hdr_vivid' ? '✅ ' : '') + '💎 HDR+ Кино Макс (усиленный)', val: 'hdr_vivid' },
+                { title: (cur === 'upscale_cinema' ? '✅ ' : '') + '⚡ Кино 4K Резкость + HDR+ (SVG Sharpen)', val: 'upscale_cinema' },
+                { title: (cur === 'upscale_anime' ? '✅ ' : '') + '⚡ Аниме 4K Контур + Vivid (SVG Sharpen)', val: 'upscale_anime' },
                 { title: (cur === 'off' ? '✅ ' : '') + 'Стандартная картинка', val: 'off' },
                 { title: (cur === 'anime' ? '✅ ' : '') + '🌸 Аниме Vivid (сочные цвета)', val: 'anime' },
                 { title: (cur === 'shadows' ? '✅ ' : '') + '🔦 Вытянуть тени (для тёмных сцен)', val: 'shadows' },
@@ -6373,13 +6814,28 @@
         });
     }
 
+    function getBufferedAheadSeconds(video) {
+        if (!video || !video.buffered || !video.buffered.length) return 0;
+        var ct = video.currentTime || 0;
+        for (var i = 0; i < video.buffered.length; i++) {
+            if (video.buffered.start(i) <= ct + 0.5 && video.buffered.end(i) >= ct) {
+                return Math.max(0, Math.round(video.buffered.end(i) - ct));
+            }
+        }
+        return 0;
+    }
+
     function openPlayerAudioMenu() {
         var cur = getSetting('suite_audio_mode');
         var v = document.querySelector('video');
         var curVol = v ? Math.round((v.volume || 1) * 100) : 100;
+        var bufSec = getBufferedAheadSeconds(v);
+        var streamInfo = '📡 Старт: ' + (streamTtfbMs ? streamTtfbMs + ' мс' : '—') + ' • Буфер: +' + bufSec + ' сек • Зависаний: ' + streamStallCount;
         Lampa.Select.show({
-            title: '🎚️ Звук и Громкость плеера',
+            title: '🎚️ Звук и Статус потока',
             items: [
+                { title: streamInfo, subtitle: 'Нажмите для полного теста сети ТВ (мс + Мбит/с)', kind: 'speedtest' },
+                { title: '✨ X-Ray — Кто в кадре', subtitle: 'Актёры и персонажи текущего тайтла', kind: 'xray' },
                 { title: (cur === 'night' ? '✅ ' : '') + '🌙 DSP: Ночной (Голос + Анти-взрывы)', val: 'night', kind: 'dsp' },
                 { title: (cur === 'voice' ? '✅ ' : '') + '🗣️ DSP: Усиление голоса', val: 'voice', kind: 'dsp' },
                 { title: (cur === 'off' ? '✅ ' : '') + 'DSP: Выключен', val: 'off', kind: 'dsp' },
@@ -6388,6 +6844,14 @@
                 { title: '🔈 Громкость потока: 50%' + (curVol < 70 ? ' ✅' : ''), vol: 0.5, kind: 'vol' }
             ],
             onSelect: function (sel) {
+                if (sel.kind === 'speedtest') {
+                    openNetworkSpeedTest();
+                    return;
+                }
+                if (sel.kind === 'xray') {
+                    openPlayerXrayModal();
+                    return;
+                }
                 var vid = document.querySelector('video');
                 if (sel.kind === 'vol') {
                     if (vid) vid.volume = sel.vol;
@@ -6470,9 +6934,17 @@
             document.body.appendChild(nextToastEl);
         }
 
+        if (!xrayBtnEl) {
+            xrayBtnEl = document.createElement('div');
+            xrayBtnEl.id = 'lampa-suite-xray-btn';
+            xrayBtnEl.textContent = '✨ X-Ray • Кто в кадре';
+            xrayBtnEl.addEventListener('click', openPlayerXrayModal);
+            document.body.appendChild(xrayBtnEl);
+        }
+
         if (!Lampa.Player || !Lampa.Player.listener) return;
 
-        ['keydown', 'keyup', 'click', 'mousemove', 'touchstart'].forEach(function (evt) {
+        ['keydown', 'click', 'touchstart'].forEach(function (evt) {
             window.addEventListener(evt, function () {
                 if (playerActiveFlag) resetPlayerHudAutoHide();
             }, true);
@@ -6481,7 +6953,6 @@
         var autoWatchingDone = false;
         var reachedWatchedPct = false;
         var postCreditNotified = false;
-        var manualPicOverride = false;
         var currentPlayData = null;
         var epRecordedThisPlay = false;
         var hadNextEpInPlay = false;
@@ -6519,6 +6990,11 @@
             currentPlayData = playData || null;
             epRecordedThisPlay = false;
             hadNextEpInPlay = hasNextEpisodeNow();
+            streamStartTs = Date.now();
+            streamTtfbMs = 0;
+            streamStallCount = 0;
+            if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
+            if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
             resetPlayerHudAutoHide();
@@ -6539,10 +7015,22 @@
             setTimeout(injectPlayerDockButtons, 450);
             setTimeout(injectPlayerDockButtons, 1400);
             if (videoFilterWatchId) clearInterval(videoFilterWatchId);
+            videoFilterWatchTicks = 0;
             videoFilterWatchId = setInterval(function () {
-                if (!playerActiveFlag) return;
+                videoFilterWatchTicks++;
+                if (!playerActiveFlag) {
+                    clearInterval(videoFilterWatchId);
+                    videoFilterWatchId = null;
+                    return;
+                }
                 applyInlineVideoPicture();
                 injectPlayerDockButtons();
+                var hasVid = !!document.querySelector('video');
+                var hasBtns = !!document.querySelector('.lampa-suite-pbtn');
+                if ((hasVid && hasBtns && videoFilterWatchTicks >= 2) || videoFilterWatchTicks >= 6) {
+                    clearInterval(videoFilterWatchId);
+                    videoFilterWatchId = null;
+                }
             }, 1500);
 
             setTimeout(function () {
@@ -6553,18 +7041,33 @@
                 applyInlineVideoPicture();
                 attachNightAudio(video);
                 video.addEventListener('loadeddata', applyInlineVideoPicture);
-                video.addEventListener('playing', applyInlineVideoPicture);
+                video.addEventListener('playing', function () {
+                    if (!streamTtfbMs && streamStartTs) {
+                        streamTtfbMs = Date.now() - streamStartTs;
+                    }
+                    applyInlineVideoPicture();
+                });
 
                 video.addEventListener('pause', function () {
                     resetPlayerHudAutoHide();
                     if (getSetting('suite_player_pause_dim') && pauseDimEl) {
                         pauseDimEl.style.display = 'block';
                     }
+                    if (getSetting('suite_pause_xray') && xrayBtnEl && lastOpenedMovie && lastOpenedMovie.id) {
+                        if (xrayPauseTimer) clearTimeout(xrayPauseTimer);
+                        xrayPauseTimer = setTimeout(function () {
+                            if (playerActiveFlag && video.paused && xrayBtnEl) {
+                                xrayBtnEl.style.display = 'block';
+                            }
+                        }, 1500);
+                    }
                 });
 
                 video.addEventListener('play', function () {
                     resetPlayerHudAutoHide();
                     if (pauseDimEl) pauseDimEl.style.display = 'none';
+                    if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
+                    if (xrayBtnEl) xrayBtnEl.style.display = 'none';
                 });
 
                 video.addEventListener('seeked', function () {
@@ -6574,6 +7077,7 @@
                 // Анти-зависание буфера плеера (если поток замер > 8 сек)
                 var stallTimer = null;
                 function startStallWatch() {
+                    streamStallCount++;
                     if (!getSetting('suite_anti_stall')) return;
                     if (stallTimer) clearTimeout(stallTimer);
                     stallTimer = setTimeout(function () {
@@ -6651,6 +7155,8 @@
             document.body.classList.remove('lampa-suite-hud-hidden');
             if (playerHudTimer) { clearTimeout(playerHudTimer); playerHudTimer = null; }
             if (videoFilterWatchId) { clearInterval(videoFilterWatchId); videoFilterWatchId = null; }
+            if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
+            if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
 
@@ -6774,16 +7280,22 @@
         });
     }
 
+    var lastSsPingTs = 0;
+
     function resetScreensaverIdle() {
-        hideScreensaver();
+        var now = Date.now();
+        var visible = !!(ssEl && ssEl.style.display === 'block');
+        if (!visible && now - lastSsPingTs < 1000) return;
+        lastSsPingTs = now;
+        if (visible) hideScreensaver();
         if (ssIdleTimer) { clearTimeout(ssIdleTimer); ssIdleTimer = null; }
         var mins = parseInt(getSetting('suite_screensaver'), 10) || 0;
-        if (mins <= 0) return;
+        if (mins <= 0 || playerActiveFlag) return;
         ssIdleTimer = setTimeout(startScreensaver, mins * 60000);
     }
 
     function initScreensaver() {
-        ['keydown', 'mousemove', 'click', 'touchstart'].forEach(function (evt) {
+        ['keydown', 'click', 'touchstart'].forEach(function (evt) {
             window.addEventListener(evt, resetScreensaverIdle, true);
         });
         resetScreensaverIdle();
@@ -7419,12 +7931,16 @@
             title: '✨ ИИ-Поиск и Подбор (Gemini AI)',
             items: [
                 { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Находит всё, включая Просмотрено и Смотрю', act: 'quick_search' },
+                { title: '🤖 Мои ИИ-витрины (генератор одной фразой)', subtitle: 'Создать полку из 12 карточек и сохранить в Подборках', act: 'showcases' },
+                { title: '📰 Еженедельный ИИ-Дайджест премьер', subtitle: 'Новинки недели кино, дорам и аниме', act: 'digest' },
                 { title: '🎯 ИИ-Подборка строго под мой вкус', subtitle: 'Анализирует твою Историю/Избранное → 5 скрытых шедевров', act: 'taste' },
                 { title: '🤖 Подобрать по смыслу / описанию', subtitle: 'Например: «мрачное аниме где гг скрывает силу»', act: 'advisor' },
                 { title: '🔍 Найти фильм по сюжету / сцене', subtitle: 'Опишите, что помните — ИИ угадает название', act: 'plot' }
             ],
             onSelect: function (sel) {
                 if (sel.act === 'quick_search') openQuickSearchChips();
+                else if (sel.act === 'showcases') openSavedAiShowcases();
+                else if (sel.act === 'digest') openWeeklyAiDigest();
                 else if (sel.act === 'taste') openAiPersonalCurator();
                 else if (sel.act === 'advisor') openAiAdvisor();
                 else openAiPlotFinder();
@@ -7482,16 +7998,50 @@
     function openAiSeasonRecap(movie) {
         var title = movie.title || movie.name || '';
         var seasons = movie.number_of_seasons || 1;
-        notify('📖 Gemini AI готовит пересказ «' + title + '»...');
+        var libItem = getLibraryItem(movie.id);
+        var curS = (libItem && libItem.lastSeasonWatched) ? libItem.lastSeasonWatched : 0;
+        var curE = (libItem && libItem.lastEpWatched) ? libItem.lastEpWatched : 0;
 
-        var prompt = 'Сделай краткий, понятный и увлекательный пересказ основных событий сериала/аниме "' + title + '" ' +
-            '(всего сезонов: ' + seasons + '), чтобы зритель вспомнил сюжет перед продолжением просмотра. ' +
-            'Без спойлеров к самому последнему сезону, без markdown-звёздочек, 4 коротких абзаца на русском языке.';
+        function runRecapPrompt(limitLabel, strictRule) {
+            notify('📖 Gemini AI готовит пересказ «' + title + '»' + (limitLabel ? ' (' + limitLabel + ')' : '') + '...');
+            var prompt = 'Сделай краткий, понятный и увлекательный пересказ сюжета сериала/аниме "' + title + '" ' +
+                '(всего сезонов: ' + seasons + '). ' + strictRule +
+                ' Без markdown-звёздочек, 4 коротких абзаца на русском языке.';
+            callGeminiAi(prompt, function (text) {
+                showAiTextModal('📖 Пересказ' + (limitLabel ? ' ' + limitLabel : '') + ': ' + title, text);
+            }, function (err) {
+                if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+            });
+        }
 
-        callGeminiAi(prompt, function (text) {
-            showAiTextModal('📖 Пересказ: ' + title, text);
-        }, function (err) {
-            if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+        if (curS > 0 || curE > 0) {
+            var label = 'до S' + (curS || 1) + (curE ? 'E' + curE : '');
+            runRecapPrompt(
+                label,
+                'СТРОГОЕ ОГРАНИЧЕНИЕ: зритель остановился ровно на Сезоне ' + (curS || 1) + (curE ? ', Серии ' + curE : '') +
+                '. Перескажи ТОЛЬКО события ДО этой серии включительно. СТРОГО ЗАПРЕЩЕНО упоминать любые события, повороты или смерти персонажей ПОСЛЕ этой точки (0% спойлеров вперёд)!'
+            );
+            return;
+        }
+
+        var items = [{ title: '🌱 Вводный пересказ (без спойлеров)', sNum: 0 }];
+        for (var i = 1; i <= Math.min(seasons, 10); i++) {
+            items.push({ title: '📖 Пересказ строго до конца Сезона ' + i, sNum: i });
+        }
+        Lampa.Select.show({
+            title: '📖 До какого места пересказать?',
+            items: items,
+            onSelect: function (sel) {
+                if (sel.sNum === 0) {
+                    runRecapPrompt('без спойлеров', 'Перескажи только завязку и основной мир без спойлеров к развитию сюжета.');
+                } else {
+                    runRecapPrompt(
+                        'до S' + sel.sNum,
+                        'Перескажи ТОЛЬКО события с начала и строго до конца Сезона ' + sel.sNum + '. СТРОГО БЕЗ спойлеров к Сезону ' + (sel.sNum + 1) + ' и далее!'
+                    );
+                }
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
         });
     }
 
@@ -7621,8 +8171,36 @@
         } catch (e) {}
     }
 
+    function formatSecondsClock(sec) {
+        sec = Math.max(0, Math.floor(sec || 0));
+        var h = Math.floor(sec / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        var s = sec % 60;
+        return (h > 0 ? (h < 10 ? '0' : '') + h + ':' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function handlePlayerDigitSeek(code) {
+        if (!playerActiveFlag || !getSetting('suite_player_num_seek')) return false;
+        var digit = -1;
+        if (code >= 48 && code <= 57) digit = code - 48;
+        else if (code >= 96 && code <= 105) digit = code - 96;
+        if (digit === -1) return false;
+        var v = document.querySelector('video');
+        if (!v || !v.duration || v.duration < 30 || isNaN(v.duration)) return false;
+        var pct = digit * 10;
+        var target = v.duration * (pct / 100);
+        try {
+            v.currentTime = target;
+            resetPlayerHudAutoHide();
+            notify('⏩ ' + pct + '% (' + formatSecondsClock(target) + ')');
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function initUiSounds() {
-        function handleColorRemoteKey(e) {
+        function handleGlobalRemoteKey(e) {
             var code = e.keyCode || e.which || 0;
             var keyName = String(e.key || '');
             var isRed = code === 403 || keyName === 'Red' || keyName === 'ColorF0Red';
@@ -7634,34 +8212,41 @@
                 notify('🔧 Пульт: keyCode=' + code + ', key=' + keyName);
             }
 
-            if (!getSetting('suite_color_keys') || playerActiveFlag || $('.modal').length || $('.selectbox').length) return;
-            if (!isRed && !isGreen && !isYellow && !isBlue) return;
+            var modalOpen = !!($('.modal').length || $('.selectbox').length);
 
-            e.preventDefault();
-            e.stopPropagation();
-            if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+            // Перемотка по цифрам 0–9 в плеере (как на YouTube)
+            if (e.type === 'keydown' && playerActiveFlag && !modalOpen) {
+                if (handlePlayerDigitSeek(code)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
 
-            if (e.type !== 'keydown') return;
+            if (getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen && (isRed || isGreen || isYellow || isBlue)) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+                if (e.type === 'keydown') {
+                    if (isRed) openModsTvIptv();
+                    else if (isGreen) openLibraryScreen('watching');
+                    else if (isYellow) openAiSearchHub();
+                    else if (isBlue) openQuickHub();
+                }
+                return;
+            }
 
-            if (isRed) openModsTvIptv();
-            else if (isGreen) openLibraryScreen('watching');
-            else if (isYellow) openAiSearchHub();
-            else if (isBlue) openQuickHub();
+            if (e.type === 'keydown') {
+                if (code === 13) playTactileClick(true);
+                else if (code === 37 || code === 38 || code === 39 || code === 40) playTactileClick(false);
+                if (getSetting('suite_menu_ambient') && !playerActiveFlag && !ambientOscs.length) {
+                    syncMenuAmbientAudio();
+                }
+            }
         }
 
-        window.addEventListener('keydown', handleColorRemoteKey, true);
-        window.addEventListener('keyup', handleColorRemoteKey, true);
-        document.addEventListener('keydown', handleColorRemoteKey, true);
-        document.addEventListener('keyup', handleColorRemoteKey, true);
-
-        window.addEventListener('keydown', function (e) {
-            var code = e.keyCode || 0;
-            if (code === 13) playTactileClick(true);
-            else if (code === 37 || code === 38 || code === 39 || code === 40) playTactileClick(false);
-            if (getSetting('suite_menu_ambient') && !playerActiveFlag && !ambientOscs.length) {
-                syncMenuAmbientAudio();
-            }
-        }, true);
+        window.addEventListener('keydown', handleGlobalRemoteKey, true);
+        window.addEventListener('keyup', handleGlobalRemoteKey, true);
 
         if (Lampa.Player && Lampa.Player.listener) {
             Lampa.Player.listener.follow('start', stopMenuAmbientAudio);
@@ -7702,6 +8287,1083 @@
         } catch (e) {}
     }
 
+    // =========================================================================
+    // V5.0.0 — HISENSE VIDAA 9.09 RAM BOOST, ИНТРО, HERO, СВЯЗИ, ФИЛЛЕРЫ,
+    // НАГРАДЫ, AMBILIGHT, ПЕРЕВОД, X-RAY, ТЕСТ СЕТИ, ВИТРИНЫ ИИ, КВИЗ, ДАЙДЖЕСТ, ПУЛЬС 24Ч
+    // =========================================================================
+
+    function trimCacheObject(obj, maxKeys, keepKeys) {
+        if (!obj || typeof obj !== 'object') return 0;
+        var keys = Object.keys(obj);
+        if (keys.length <= maxKeys) return 0;
+        keys.sort(function (a, b) {
+            var ta = (obj[a] && obj[a].ts) ? obj[a].ts : 0;
+            var tb = (obj[b] && obj[b].ts) ? obj[b].ts : 0;
+            return tb - ta;
+        });
+        var removed = 0;
+        for (var i = keepKeys; i < keys.length; i++) {
+            delete obj[keys[i]];
+            removed++;
+        }
+        return removed;
+    }
+
+    function runVidaaRamBoost(showToast) {
+        var clearedImgs = 0;
+        try {
+            var inactive = document.querySelectorAll('.activity:not(.activity--active)');
+            if (inactive.length > 2) {
+                for (var i = 0; i < inactive.length - 2; i++) {
+                    var imgs = inactive[i].querySelectorAll('img');
+                    for (var j = 0; j < imgs.length; j++) {
+                        if (imgs[j].getAttribute('src') && imgs[j].getAttribute('src').indexOf('data:image') !== 0) {
+                            imgs[j].setAttribute('data-src', imgs[j].getAttribute('src'));
+                            imgs[j].removeAttribute('src');
+                            clearedImgs++;
+                        }
+                    }
+                }
+            }
+            var ongoingKeys = Object.keys(tvOngoingCache);
+            if (ongoingKeys.length > 180) {
+                tvOngoingCache = {};
+            }
+            var trCache = Lampa.Storage.get(STORAGE_TR_CACHE, {});
+            if (trimCacheObject(trCache, 80, 50)) Lampa.Storage.set(STORAGE_TR_CACHE, trCache);
+            var awCache = Lampa.Storage.get(STORAGE_AWARDS_CACHE, {});
+            if (trimCacheObject(awCache, 80, 50)) Lampa.Storage.set(STORAGE_AWARDS_CACHE, awCache);
+            if ((parseInt(getSetting('suite_screensaver'), 10) || 0) === 0 && ssSlides.length) {
+                ssSlides = [];
+            }
+        } catch (e) {}
+        if (showToast) {
+            notify('🧹 RAM Boost выполнен! Выгружено текстур: ' + clearedImgs + ', кэши оптимизированы');
+        }
+    }
+
+    function runBootIntro() {
+        if (!getSetting('suite_boot_intro') || getSetting('suite_reduce_motion')) return;
+        if (document.getElementById('lampa-suite-boot')) return;
+        var hr = new Date().getHours();
+        var greet = hr < 6 ? 'Доброй ночи' : (hr < 12 ? 'Доброе утро' : (hr < 18 ? 'Добрый день' : 'Добрый вечер'));
+        var watching = getLibraryList('watching', 'all');
+        var newEps = watching.filter(function (x) { return x.hasNewEp || x.hasNewSeason; }).length;
+        var summary = watching.length
+            ? ('В «Смотрю»: ' + watching.length + (newEps ? (' • 🆕 Новых серий: ' + newEps) : ' • Всё актуально'))
+            : 'Ваша консоль кино и аниме готова к вечеру';
+
+        var el = document.createElement('div');
+        el.id = 'lampa-suite-boot';
+        el.innerHTML =
+            '<div class="lampa-suite-boot-logo">TOKYO+</div>' +
+            '<div class="lampa-suite-boot-sub">' + greet + ' • Lampa Suite v' + PLUGIN_VERSION + '</div>' +
+            '<div class="lampa-suite-boot-meta">' + summary + '</div>';
+        document.body.appendChild(el);
+
+        setTimeout(function () {
+            el.classList.add('hide');
+            setTimeout(function () {
+                if (el && el.parentNode) el.parentNode.removeChild(el);
+            }, 520);
+        }, 1650);
+    }
+
+    // --- ГИД ПО ПЕРЕВОДУ ОПИСАНИЙ (GEMINI AI + КЭШ) ---
+    function needsRussianTranslation(text) {
+        var s = String(text || '').trim();
+        if (s.length < 25) return false;
+        return !/[А-Яа-яЁё]{3,}/.test(s);
+    }
+
+    function applyTranslationToCardDom(render, ruText) {
+        if (!render || !render.length || !ruText) return;
+        var descr = render.find('.full-descr__text, .full-start-new__description, .full-start__description').first();
+        if (descr.length) {
+            descr.text(ruText + '  [🌐 ИИ]');
+        }
+    }
+
+    function applyCachedOrAutoTranslation(movie, render) {
+        if (!movie || !movie.id) return;
+        var cache = Lampa.Storage.get(STORAGE_TR_CACHE, {});
+        if (cache && cache[movie.id] && cache[movie.id].text) {
+            applyTranslationToCardDom(render, cache[movie.id].text);
+            return;
+        }
+        if (getSetting('suite_auto_translate') && String(getSetting('suite_gemini_key') || '').trim() && needsRussianTranslation(movie.overview)) {
+            translateCardOverview(movie, render, true);
+        }
+    }
+
+    function translateCardOverview(movie, render, silent) {
+        var raw = String((movie && movie.overview) || '').trim();
+        if (!raw) {
+            if (!silent) notify('Описание отсутствует');
+            return;
+        }
+        var cache = Lampa.Storage.get(STORAGE_TR_CACHE, {});
+        if (cache && cache[movie.id] && cache[movie.id].text) {
+            applyTranslationToCardDom(render, cache[movie.id].text);
+            if (!silent) showAiTextModal('🌐 Перевод: ' + (movie.title || movie.name || ''), cache[movie.id].text);
+            return;
+        }
+        if (!silent) notify('🌐 Переводим описание через Gemini AI...');
+        var prompt = 'Переведи следующее описание фильма/сериала/аниме на естественный русский язык. Верни ТОЛЬКО перевод без вступлений и кавычек:\n' + raw.slice(0, 1200);
+        callGeminiAi(prompt, function (ruText) {
+            var clean = String(ruText || '').replace(/\*\*/g, '').trim();
+            if (!clean) return;
+            var c2 = Lampa.Storage.get(STORAGE_TR_CACHE, {});
+            c2[movie.id] = { ts: Date.now(), text: clean };
+            trimCacheObject(c2, 80, 50);
+            Lampa.Storage.set(STORAGE_TR_CACHE, c2);
+            applyTranslationToCardDom(render, clean);
+            if (!silent) showAiTextModal('🌐 Перевод: ' + (movie.title || movie.name || ''), clean);
+        }, function (err) {
+            if (!silent && err !== 'no_key') notify('❌ Ошибка перевода (' + err + ')');
+        });
+    }
+
+    // --- ДИНАМИЧЕСКИЙ AMBILIGHT / MATERIAL YOU В КАРТОЧКЕ ---
+    var ambilightCache = {};
+
+    function applyCardAmbilight(movie, render) {
+        if (!getSetting('suite_card_ambilight') || !movie || !movie.id || !movie.poster_path || !render || !render.length) return;
+        function applyHex(rgb) {
+            if (!rgb) return;
+            render[0].style.setProperty('--suite-card-accent', rgb);
+            render[0].classList.add('lampa-suite-ambilight');
+        }
+        if (ambilightCache[movie.id]) {
+            applyHex(ambilightCache[movie.id]);
+            return;
+        }
+        try {
+            var img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = function () {
+                try {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = 12;
+                    canvas.height = 12;
+                    var ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+                    ctx.drawImage(img, 0, 0, 12, 12);
+                    var data = ctx.getImageData(0, 0, 12, 12).data;
+                    var r = 0, g = 0, b = 0, n = 0;
+                    for (var i = 0; i < data.length; i += 4) {
+                        var cr = data[i], cg = data[i + 1], cb = data[i + 2];
+                        var max = Math.max(cr, cg, cb);
+                        var min = Math.min(cr, cg, cb);
+                        if (max > 45 && max - min > 22) {
+                            r += cr; g += cg; b += cb; n++;
+                        }
+                    }
+                    if (!n) return;
+                    r = Math.min(235, Math.max(95, Math.round(r / n)));
+                    g = Math.min(235, Math.max(95, Math.round(g / n)));
+                    b = Math.min(235, Math.max(95, Math.round(b / n)));
+                    var rgbStr = 'rgb(' + r + ',' + g + ',' + b + ')';
+                    ambilightCache[movie.id] = rgbStr;
+                    applyHex(rgbStr);
+                } catch (e2) {}
+            };
+            img.src = Lampa.TMDB.image('t/p/w92' + movie.poster_path);
+        } catch (e) {}
+    }
+
+    // --- ДОРОЖНАЯ КАРТА СЕЗОНОВ И ОРАКУЛ ОНГОИНГОВ ---
+    function buildSeasonRoadmapHtml(movie, libItem) {
+        if (!movie || !Array.isArray(movie.seasons)) return '';
+        var real = movie.seasons.filter(function (s) { return s && s.season_number > 0 && s.episode_count > 0; });
+        if (real.length < 1) return '';
+        var curS = (libItem && libItem.lastSeasonWatched) ? libItem.lastSeasonWatched : 0;
+        var isWatchedAll = !!(libItem && libItem.status === 'watched');
+        var pills = [];
+        for (var i = 0; i < real.length && i < 8; i++) {
+            var s = real[i];
+            var cls = 'lampa-suite-rm-pill';
+            var mark = '';
+            if (isWatchedAll || (curS > 0 && s.season_number < curS)) {
+                cls += ' done';
+                mark = ' ✓';
+            } else if (curS > 0 && s.season_number === curS) {
+                cls += ' cur';
+                mark = ' ▶';
+            }
+            pills.push('<span class="' + cls + '">S' + s.season_number + ' (' + s.episode_count + ')' + mark + '</span>');
+        }
+        if (real.length > 8) {
+            pills.push('<span class="lampa-suite-rm-pill">+' + (real.length - 8) + '</span>');
+        }
+        return '<div class="lampa-suite-roadmap">' + pills.join('') + '</div>';
+    }
+
+    function computeOngoingOracle(movie) {
+        if (!movie || movie.status !== 'Returning Series' || !movie.next_episode_to_air) return '';
+        var nextEp = movie.next_episode_to_air;
+        if (!nextEp.air_date || !nextEp.episode_number || !Array.isArray(movie.seasons)) return '';
+        var total = 0;
+        for (var i = 0; i < movie.seasons.length; i++) {
+            if (movie.seasons[i] && movie.seasons[i].season_number === (nextEp.season_number || 1)) {
+                total = movie.seasons[i].episode_count || 0;
+                break;
+            }
+        }
+        if (!total || nextEp.episode_number > total) return '';
+        var rem = Math.max(0, total - nextEp.episode_number);
+        var finDate = new Date(new Date(nextEp.air_date).getTime() + rem * 7 * 86400000);
+        var diffDays = Math.ceil((finDate.getTime() - Date.now()) / 86400000);
+        if (diffDays <= 0) return 'Финал сезона скоро';
+        var iso = finDate.getFullYear() + '-' + (finDate.getMonth() + 1 < 10 ? '0' : '') + (finDate.getMonth() + 1) + '-' + (finDate.getDate() < 10 ? '0' : '') + finDate.getDate();
+        return 'Весь сезон ~' + formatShortRuDate(iso) + ' (через ' + diffDays + ' дн.)';
+    }
+
+    // --- БЕЙДЖ И КАРТОЧКА НАГРАД ---
+    var AWARDS_QUICK_MAP = {
+        '27205': '🏆 4 Оскара',
+        '157336': '🏆 Оскар',
+        '155': '🏆 2 Оскара',
+        '496243': '🏆 4 Оскара • Канны',
+        '872585': '🏆 7 Оскаров',
+        '129': '🏆 Оскар (Анимация)',
+        '372058': '🏆 Хит проката',
+        '1396': '🏆 16 Эмми',
+        '1399': '🏆 59 Эмми',
+        '66732': '🏆 12 Эмми',
+        '94605': '🏆 4 Эмми',
+        '127532': '🏆 Anime of the Year',
+        '209867': '🏆 Топ AniList',
+        '220542': '🏆 Хит Японии',
+        '1429': '🏆 Культовое аниме',
+        '95479': '🏆 Anime of the Year',
+        '114410': '🏆 Топ сезона',
+        '60059': '🏆 Хит Netflix',
+        '497': '🏆 4 номинации Оскар',
+        '278': '🏆 7 номинаций Оскар',
+        '238': '🏆 3 Оскара',
+        '120': '🏆 4 Оскара',
+        '122': '🏆 11 Оскаров',
+        '680': '🏆 Оскар • Канны',
+        '550': '🏆 Культовый хит',
+        '438631': '🏆 6 Оскаров',
+        '693134': '🏆 2 Оскара',
+        '324857': '🏆 Оскар (Анимация)',
+        '389': '🏆 Культовая классика'
+    };
+
+    function getCachedAwardBadge(movieId) {
+        if (!movieId) return '';
+        if (AWARDS_QUICK_MAP[String(movieId)]) return AWARDS_QUICK_MAP[String(movieId)];
+        var awCache = Lampa.Storage.get(STORAGE_AWARDS_CACHE, {});
+        if (awCache && awCache[movieId] && awCache[movieId].badge) return awCache[movieId].badge;
+        return '';
+    }
+
+    function openCardAwardsModal(movie) {
+        var title = movie.title || movie.name || '';
+        var yr = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+        var awCache = Lampa.Storage.get(STORAGE_AWARDS_CACHE, {});
+        if (awCache && awCache[movie.id] && awCache[movie.id].text) {
+            showAiTextModal('🏆 Награды: ' + title, awCache[movie.id].text);
+            return;
+        }
+        notify('🏆 Собираем награды и номинации...');
+        var prompt = 'Перечисли главные награды и номинации (Оскар, Золотой глобус, Канны, Венеция, Эмми, BAFTA, Crunchyroll Anime Awards) для "' + title + '" (' + yr + '). Коротко, на русском, без markdown-звёздочек. В первой строке укажи главный бейдж (до 24 символов) или "Нет крупных премий".';
+        callGeminiAi(prompt, function (text) {
+            var clean = String(text || '').replace(/\*\*/g, '').trim();
+            var firstLine = (clean.split('\n')[0] || '').slice(0, 28);
+            var badge = /оскар|канн|эмми|глобус|anime|bafta/i.test(firstLine) ? ('🏆 ' + firstLine.replace(/^🏆\s*/, '')) : '';
+            var c2 = Lampa.Storage.get(STORAGE_AWARDS_CACHE, {});
+            c2[movie.id] = { ts: Date.now(), badge: badge, text: clean };
+            trimCacheObject(c2, 80, 50);
+            Lampa.Storage.set(STORAGE_AWARDS_CACHE, c2);
+            showAiTextModal('🏆 Награды: ' + title, clean);
+        }, function (err) {
+            if (err === 'no_key' && AWARDS_QUICK_MAP[String(movie.id)]) {
+                showAiTextModal('🏆 Награды: ' + title, AWARDS_QUICK_MAP[String(movie.id)] + '\n\nПодключи Gemini API Key в настройках для полного списка премий.');
+            } else if (err !== 'no_key') {
+                notify('❌ Ошибка Gemini AI (' + err + ')');
+            }
+        });
+    }
+
+    // --- ЖИВЫЕ СВЯЗИ АНИМЕ (ANILIST RELATIONS -> TMDB) ---
+    function openAnimeRelationsMenu(movie) {
+        var q = movie.original_name || movie.original_title || movie.name || movie.title || '';
+        if (!q) return;
+        notify('🧭 Ищем связи в AniList...');
+        var query = 'query($s:String){Media(search:$s,type:ANIME){title{romaji english}relations{edges{relationType node{id format seasonYear title{romaji english}}}}}}';
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', 'https://graphql.anilist.co', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.timeout = 8000;
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status < 200 || xhr.status >= 300 || !xhr.responseText) {
+                notify('Не удалось связаться с AniList');
+                return;
+            }
+            try {
+                var parsed = JSON.parse(xhr.responseText);
+                var edges = parsed && parsed.data && parsed.data.Media && parsed.data.Media.relations && parsed.data.Media.relations.edges ? parsed.data.Media.relations.edges : [];
+                var relLabels = {
+                    PREQUEL: '⏪ Приквел',
+                    SEQUEL: '⏩ Сиквел',
+                    SIDE_STORY: '🌿 Спин-офф / OVA',
+                    PARENT: '🏠 Основа',
+                    SPIN_OFF: '✨ Спин-офф',
+                    ALTERNATIVE: '🔁 Альтернатива'
+                };
+                var items = [];
+                for (var i = 0; i < edges.length; i++) {
+                    var ed = edges[i];
+                    if (!ed || !ed.node || !relLabels[ed.relationType]) continue;
+                    var nd = ed.node;
+                    var t = (nd.title && (nd.title.english || nd.title.romaji)) || '';
+                    if (!t) continue;
+                    items.push({
+                        title: relLabels[ed.relationType] + ': ' + t + (nd.seasonYear ? ' (' + nd.seasonYear + ')' : ''),
+                        subtitle: nd.format || '',
+                        search: nd.title.romaji || t,
+                        media: nd.format === 'MOVIE' ? 'movie' : 'tv'
+                    });
+                }
+                if (!items.length) {
+                    notify('Связей в AniList не найдено');
+                    return;
+                }
+                Lampa.Select.show({
+                    title: '🧭 Связи аниме (AniList)',
+                    items: items,
+                    onSelect: function (sel) {
+                        openAiPickedTitle({ title: sel.title, search: sel.search, media: sel.media });
+                    },
+                    onBack: function () { Lampa.Controller.toggle('content'); }
+                });
+            } catch (e) {
+                notify('Ошибка обработки ответа AniList');
+            }
+        };
+        xhr.onerror = function () { notify('Ошибка сети AniList'); };
+        xhr.send(JSON.stringify({ query: query, variables: { s: q } }));
+    }
+
+    // --- ГИД БЕЗ ФИЛЛЕРОВ (ОФФЛАЙН БАЗА + GEMINI FALLBACK) ---
+    var FILLER_GUIDES = {
+        '46260': { name: 'Наруто', pct: '41%', skip: '26, 97, 101–106, 136–140, 143–219', note: 'После 135 серии почти всё до 219 — филлеры (смотрите финал 220).' },
+        '31910': { name: 'Наруто: Ураганные хроники', pct: '40%', skip: '57–71, 90–112, 144–151, 170–171, 176–196, 223–242, 257–260, 271, 279–281, 284–289, 290–295, 303–320, 347–361, 376–377, 388–390, 394–413, 416–417, 422–423, 427–450, 464–469, 480–483', note: 'Филлеры можно полностью пропускать без потери сюжета.' },
+        '30984': { name: 'Блич', pct: '45%', skip: '33, 50, 64–109, 128–137, 147–149, 168–189, 204–205, 213–214, 228–266, 287, 298–299, 303–305, 311–341, 355', note: 'Арки Баунто (64–109), Зампакто (230–265) и Капитан Амагой — филлеры.' },
+        '37854': { name: 'Ван Пис', pct: '9%', skip: '54–61, 98–99, 102, 131–143, 196–206, 220–226, 279–283, 291–292, 303, 317–319, 326–336, 382–384, 406–407, 426–429, 457–458, 492, 542, 575–578, 590, 626–628, 747–750, 780–782, 895–896, 907, 1029–1030', note: 'Арка G-8 (196–206) считается лучшим филлером в истории аниме.' },
+        '70881': { name: 'Боруто', pct: '74%', skip: 'Смело выбирайте только манга-канон: 19–24, 51–66, 148–151, 181–220, 287–293', note: 'Остальное — аниме-канон и филлеры.' },
+        '46261': { name: 'Хвост Феи', pct: '21%', skip: '9, 19, 50, 69–75, 125–150, 204–226, 268', note: 'Арки Ключ Звёздного Неба и Затмение духов — филлеры.' },
+        '73223': { name: 'Чёрный клевер', pct: '10%', skip: '29, 55–56, 66, 68, 82, 123–125, 131–157 (кроме 151)', note: 'После 158 серии начинается мощный канон.' },
+        '57041': { name: 'Гинтама', pct: '6%', skip: '1–2, 50, 57, 75, 100, 114, 124–125, 150, 171, 209, 252', note: '1–2 серии лучше пропустить и начать сразу с 3-й!' }
+    };
+
+    function openFillerGuideModal(movie) {
+        var title = movie.title || movie.name || '';
+        var entry = FILLER_GUIDES[String(movie.id)];
+        if (entry) {
+            showAiTextModal(
+                '✂️ Гид без филлеров: ' + entry.name,
+                'Доля филлеров: ' + entry.pct + '\n\nМожно пропустить серии:\n' + entry.skip + '\n\nСовет:\n' + entry.note
+            );
+            return;
+        }
+        notify('✂️ Спрашиваем Gemini AI про филлеры «' + title + '»...');
+        var prompt = 'Дай краткий гид без филлеров для аниме "' + title + '": сколько примерно % филлеров, какие конкретно номера серий можно пропустить и стоит ли смотреть OVA. На русском, коротко, без markdown-звёздочек.';
+        callGeminiAi(prompt, function (text) {
+            showAiTextModal('✂️ Гид без филлеров: ' + title, text);
+        }, function (err) {
+            if (err === 'no_key') notify('В оффлайн-базе этого аниме нет — добавьте Gemini API Key для авторазбора');
+            else notify('❌ Ошибка Gemini AI (' + err + ')');
+        });
+    }
+
+    // --- X-RAY НА ПАУЗЕ В ПЛЕЕРЕ ---
+    function openPlayerXrayModal() {
+        if (!lastOpenedMovie || !lastOpenedMovie.id) {
+            notify('Нет данных о текущем фильме');
+            return;
+        }
+        var movie = lastOpenedMovie;
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        notify('✨ Загружаем актёров и персонажей...');
+        fetchTmdb((isTv ? 'tv/' : 'movie/') + movie.id + '/credits', null, function (cred) {
+            var cast = (cred && Array.isArray(cred.cast)) ? cred.cast.slice(0, 12) : [];
+            if (!cast.length) {
+                notify('Список актёров пуст');
+                return;
+            }
+            var items = cast.map(function (c) {
+                return {
+                    title: c.name || 'Актёр',
+                    subtitle: c.character ? ('Роль: ' + c.character) : 'В кадре',
+                    person: c
+                };
+            });
+            Lampa.Select.show({
+                title: '✨ X-Ray — ' + (movie.title || movie.name || ''),
+                items: items,
+                onSelect: function (sel) {
+                    if (sel.person && sel.person.id && Lampa.Activity) {
+                        Lampa.Activity.push({
+                            url: '',
+                            component: 'actor',
+                            id: sel.person.id,
+                            title: sel.person.name,
+                            source: 'tmdb'
+                        });
+                    }
+                },
+                onBack: function () {
+                    if (playerActiveFlag) Lampa.Controller.toggle('player');
+                }
+            });
+        }, function () {
+            notify('Ошибка загрузки X-Ray');
+        });
+    }
+
+    // --- ДИАГНОСТИКА СЕТИ ТВ (ПИНГ МС + СКОРОСТЬ МБИТ/С) ---
+    function pingEndpointMs(url, cb) {
+        var t0 = Date.now();
+        var done = false;
+        var xhr = new XMLHttpRequest();
+        function fin(ok) {
+            if (done) return;
+            done = true;
+            cb(ok ? (Date.now() - t0) : -1);
+        }
+        try {
+            xhr.open('GET', url, true);
+            xhr.timeout = 6000;
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4) fin(xhr.status > 0);
+            };
+            xhr.onerror = function () { fin(false); };
+            xhr.ontimeout = function () { fin(false); };
+            xhr.send();
+        } catch (e) { fin(false); }
+    }
+
+    function openNetworkSpeedTest() {
+        notify('📡 Тестируем пинг сервисов и скорость канала ТВ...');
+        var tmdbUrl = Lampa.TMDB && Lampa.TMDB.api ? Lampa.TMDB.api('configuration?api_key=' + Lampa.TMDB.key()) : 'https://api.themoviedb.org/3/';
+        var targets = [
+            { name: 'TMDB API', url: tmdbUrl },
+            { name: 'GitHub Pages (Lampa Suite)', url: 'https://wabaka69.github.io/lampa-suite/bg-maomao-winter.jpg?t=' + Date.now() },
+            { name: 'AniList GraphQL', url: 'https://graphql.anilist.co' },
+            { name: 'Gemini AI API', url: 'https://generativelanguage.googleapis.com' }
+        ];
+        var lines = [];
+        var pending = targets.length + 1;
+        var mbpsText = 'не удалось замерить';
+
+        function finish() {
+            pending--;
+            if (pending > 0) return;
+            var out = 'Пинг (задержка ответа):\n' + lines.join('\n') + '\n\nСкорость загрузки (CDN): ' + mbpsText;
+            var v = document.querySelector('video');
+            if (playerActiveFlag && v) {
+                out += '\n\nТекущий поток плеера:\n• Старт (TTFB): ' + (streamTtfbMs ? streamTtfbMs + ' мс' : '—') +
+                    '\n• Запас буфера: +' + getBufferedAheadSeconds(v) + ' сек\n• Зависаний: ' + streamStallCount;
+            }
+            showAiTextModal('📡 Диагностика сети Hisense ТВ', out);
+        }
+
+        targets.forEach(function (t, idx) {
+            pingEndpointMs(t.url, function (ms) {
+                lines[idx] = '• ' + t.name + ': ' + (ms >= 0 ? (ms + ' мс') : 'недоступен');
+                finish();
+            });
+        });
+
+        // Замер пропускной способности (загружаем 204 KB обоев с GitHub Pages без кэша)
+        var s0 = Date.now();
+        var bx = new XMLHttpRequest();
+        bx.open('GET', 'https://wabaka69.github.io/lampa-suite/bg-maomao-winter.jpg?spd=' + Date.now(), true);
+        bx.responseType = 'arraybuffer';
+        bx.timeout = 9000;
+        bx.onreadystatechange = function () {
+            if (bx.readyState !== 4) return;
+            if (bx.status >= 200 && bx.status < 300 && bx.response) {
+                var bytes = bx.response.byteLength || 0;
+                var sec = Math.max(0.05, (Date.now() - s0) / 1000);
+                var mbps = ((bytes * 8) / 1000000 / sec);
+                var verdict = mbps >= 20 ? '✅ 4K HDR готов' : (mbps >= 8 ? '✅ FullHD 1080p OK' : '⚠️ Слабый канал');
+                mbpsText = mbps.toFixed(1) + ' Мбит/с (' + verdict + ')';
+            }
+            finish();
+        };
+        bx.onerror = finish;
+        bx.ontimeout = finish;
+        bx.send();
+    }
+
+    // --- ГЕРОИЧЕСКИЙ HERO-БАННЕР (APPLE TV+ / NETFLIX) ---
+    function renderSectionHeroBanner(root, heroPool, sectionTitle, defaultMedia) {
+        if (!root || !root.length || !heroPool || !heroPool.length) return;
+        root.find('.lampa-suite-hero-wrap').remove();
+        var idx = 0;
+        var wrap = $('<div class="lampa-suite-hero-wrap"></div>');
+        var bg = $('<div class="lampa-suite-hero-bg"></div>');
+        var grad = $('<div class="lampa-suite-hero-grad"></div>');
+        var body = $('<div class="lampa-suite-hero-body"></div>');
+        wrap.append(bg).append(grad).append(body);
+
+        function paintHero() {
+            var item = heroPool[idx % heroPool.length];
+            var media = defaultMedia || (item.name && !item.title ? 'tv' : 'movie');
+            var t = item.title || item.name || '';
+            var yr = (item.release_date || item.first_air_date || '').slice(0, 4);
+            var rate = item.vote_average ? Number(item.vote_average).toFixed(1) : '—';
+            bg.css('background-image', 'url("' + Lampa.TMDB.image('t/p/w1280' + item.backdrop_path) + '")');
+            body.html(
+                '<div class="lampa-suite-hero-kicker">✨ ' + sectionTitle + ' • Хит #' + ((idx % heroPool.length) + 1) + '</div>' +
+                '<div class="lampa-suite-hero-title">' + t + '</div>' +
+                '<div class="lampa-suite-hero-meta">★ ' + rate + (yr ? ' • ' + yr : '') + '</div>' +
+                '<div class="lampa-suite-hero-desc">' + String(item.overview || '').slice(0, 160) + '</div>' +
+                '<div class="lampa-suite-hero-btns">' +
+                    '<span class="lampa-suite-hero-btn" data-act="open">▶ Открыть</span>' +
+                    '<span class="lampa-suite-hero-btn" data-act="ai">✨ ИИ-анализ</span>' +
+                    '<span class="lampa-suite-hero-btn" data-act="next">⏭ Далее (' + ((idx % heroPool.length) + 1) + '/' + heroPool.length + ')</span>' +
+                '</div>'
+            );
+            body.find('[data-act="open"]').on('click', function () { openCardDirectly(item, media); });
+            body.find('[data-act="ai"]').on('click', function () { openAiCardReview(item); });
+            body.find('[data-act="next"]').on('click', function () { idx = (idx + 1) % heroPool.length; paintHero(); });
+        }
+        paintHero();
+
+        var firstLine = root.find('.items-line').first();
+        if (firstLine.length) firstLine.before(wrap);
+    }
+
+    function openHeroShowcaseModal() {
+        notify('🖼️ Собираем топ-5 хитов дня для Hero-витрины...');
+        fetchTmdb('trending/all/day', 1, function (data) {
+            var pool = ((data && data.results) ? data.results : []).filter(function (x) { return x && x.backdrop_path && !isHiddenFromCatalog(x.id); }).slice(0, 5);
+            if (!pool.length) {
+                notify('Не удалось загрузить хиты дня');
+                return;
+            }
+            var idx = 0;
+            var box = $('<div></div>');
+            var wrap = $('<div class="lampa-suite-hero-wrap" style="margin:0;min-height:17em;"></div>');
+            var bg = $('<div class="lampa-suite-hero-bg"></div>');
+            var grad = $('<div class="lampa-suite-hero-grad"></div>');
+            var body = $('<div class="lampa-suite-hero-body" style="max-width:85%;"></div>');
+            wrap.append(bg).append(grad).append(body);
+            box.append(wrap);
+
+            function draw() {
+                var it = pool[idx];
+                var media = (it.media_type === 'tv' || (it.name && !it.title)) ? 'tv' : 'movie';
+                bg.css('background-image', 'url("' + Lampa.TMDB.image('t/p/w1280' + it.backdrop_path) + '")');
+                body.html(
+                    '<div class="lampa-suite-hero-kicker">✨ ВИТРИНА ДНЯ • ' + (idx + 1) + ' / ' + pool.length + '</div>' +
+                    '<div class="lampa-suite-hero-title">' + (it.title || it.name || '') + '</div>' +
+                    '<div class="lampa-suite-hero-meta">★ ' + (it.vote_average ? Number(it.vote_average).toFixed(1) : '—') + '</div>' +
+                    '<div class="lampa-suite-hero-desc">' + String(it.overview || '').slice(0, 180) + '</div>' +
+                    '<div class="lampa-suite-hero-btns">' +
+                        '<div class="lampa-suite-hero-btn selector" data-h="open">▶ Открыть карточку</div>' +
+                        '<div class="lampa-suite-hero-btn selector" data-h="ai">✨ ИИ-анализ</div>' +
+                        '<div class="lampa-suite-hero-btn selector" data-h="next">⏭ Следующий хит</div>' +
+                        '<div class="lampa-suite-hero-btn selector" data-h="close">✕ Закрыть</div>' +
+                    '</div>'
+                );
+                body.find('[data-h="open"]').on('hover:enter click', function () {
+                    if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
+                    openCardDirectly(it, media);
+                });
+                body.find('[data-h="ai"]').on('hover:enter click', function () {
+                    if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
+                    openAiCardReview(it);
+                });
+                body.find('[data-h="next"]').on('hover:enter click', function () {
+                    idx = (idx + 1) % pool.length;
+                    draw();
+                    if (Lampa.Controller && Lampa.Controller.collectionSet) {
+                        Lampa.Controller.collectionSet(box);
+                        Lampa.Controller.collectionFocus(body.find('[data-h="next"]')[0], box);
+                    }
+                });
+                body.find('[data-h="close"]').on('hover:enter click', function () {
+                    if (Lampa.Modal && Lampa.Modal.close) Lampa.Modal.close();
+                    Lampa.Controller.toggle('content');
+                });
+            }
+            draw();
+            if (Lampa.Modal && Lampa.Modal.open) {
+                Lampa.Modal.open({
+                    title: '🖼️ Витрина дня (Hero)',
+                    html: box,
+                    size: 'large',
+                    onBack: function () { Lampa.Modal.close(); Lampa.Controller.toggle('content'); }
+                });
+            }
+        });
+    }
+
+    // --- ИИ-ГЕНЕРАТОР ЛИЧНЫХ ВИТРИН ОДНОЙ ФРАЗОЙ ---
+    function getSavedAiShowcases() {
+        var arr = Lampa.Storage.get(STORAGE_AI_SHOWCASES, []);
+        return Array.isArray(arr) ? arr : [];
+    }
+
+    function openAiGridView(showcaseTitle, items) {
+        window._lampaSuiteActiveAiShelf = { title: showcaseTitle, items: items || [] };
+        Lampa.Activity.push({
+            url: 'ai_shelf',
+            title: showcaseTitle,
+            component: 'lampa_suite_ai_grid',
+            page: 1
+        });
+    }
+
+    function registerAiGridComponent() {
+        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+        function SuiteAiGridComponent() {
+            var scroll = new Lampa.Scroll({ mask: true, over: true });
+            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var lastFocus = null;
+            this.create = function () {
+                this.activity.loader(false);
+                var shelf = window._lampaSuiteActiveAiShelf || { title: 'ИИ-Витрина', items: [] };
+                html.append('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🤖 ' + shelf.title + '</div></div>');
+                if (!shelf.items.length) {
+                    html.append('<div class="lampa-suite-lib-empty">Витрина пуста</div>');
+                } else {
+                    var grid = $('<div class="lampa-suite-lib-grid"></div>');
+                    shelf.items.forEach(function (it) {
+                        var nm = it.title || it.name || 'Без названия';
+                        var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
+                        var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
+                        var card = $(
+                            '<div class="card selector lampa-suite-lib-card">' +
+                                '<div class="card__view">' +
+                                    (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
+                                    (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
+                                    '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
+                                '</div>' +
+                                '<div class="card__title">' + nm + '</div>' +
+                            '</div>'
+                        );
+                        card.on('hover:enter click', function () { openCardDirectly(it, it.media); });
+                        card.on('hover:focus', function () { lastFocus = this; scroll.update($(this), true); });
+                        grid.append(card);
+                    });
+                    html.append(grid);
+                }
+                scroll.append(html);
+                return this.render();
+            };
+            this.start = function () {
+                Lampa.Controller.add('content', {
+                    toggle: function () {
+                        Lampa.Controller.collectionSet(scroll.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                    },
+                    left: function () { if (Navigator.canmove('left')) Navigator.move('left'); else Lampa.Controller.toggle('menu'); },
+                    right: function () { Navigator.move('right'); },
+                    up: function () { if (Navigator.canmove('up')) Navigator.move('up'); else Lampa.Controller.toggle('head'); },
+                    down: function () { Navigator.move('down'); },
+                    back: function () { Lampa.Activity.backward(); }
+                });
+                Lampa.Controller.toggle('content');
+            };
+            this.pause = function () {};
+            this.stop = function () {};
+            this.render = function () { return scroll.render(); };
+            this.destroy = function () { scroll.destroy(); };
+        }
+        Lampa.Component.add('lampa_suite_ai_grid', SuiteAiGridComponent);
+    }
+
+    function openAiShowcaseGenerator() {
+        if (!Lampa.Input || !Lampa.Input.edit) return;
+        Lampa.Input.edit({
+            title: '🤖 ИИ-Витрина: опишите вайб (напр. «мрачный киберпанк-детектив»)',
+            value: '',
+            free: true,
+            nosave: true
+        }, function (vibe) {
+            var q = String(vibe || '').trim();
+            if (!q) return;
+            notify('🤖 Gemini AI собирает личную полку из 12 тайтлов...');
+            var prompt = 'Собери подборку ровно из 12 фильмов, сериалов или аниме под запрос: "' + q + '". ' +
+                'Верни ТОЛЬКО валидный JSON-массив без markdown: [{"title":"Русское название","search":"Original English title","media":"movie или tv"}]';
+            callGeminiAi(prompt, function (text) {
+                var arr = parseAiJsonArray(text);
+                if (!arr || !arr.length) {
+                    notify('Не удалось разобрать ответ ИИ — попробуйте иначе');
+                    return;
+                }
+                var resolved = [];
+                var seen = {};
+                var pending = arr.length;
+                function finishOne() {
+                    pending--;
+                    if (pending > 0) return;
+                    if (!resolved.length) {
+                        notify('Ничего не найдено в TMDB по этой витрине');
+                        return;
+                    }
+                    var list = getSavedAiShowcases();
+                    list.unshift({ id: 'sh_' + Date.now(), title: q.slice(0, 42), prompt: q, ts: Date.now(), items: resolved });
+                    if (list.length > 12) list = list.slice(0, 12);
+                    Lampa.Storage.set(STORAGE_AI_SHOWCASES, list);
+                    notify('✅ Сохранена ИИ-витрина: ' + resolved.length + ' карточек');
+                    openAiGridView(q.slice(0, 42), resolved);
+                }
+                arr.forEach(function (it) {
+                    var sq = it.search || it.title || '';
+                    var media = it.media === 'tv' ? 'tv' : 'movie';
+                    if (!sq) { finishOne(); return; }
+                    fetchTmdb('search/' + media + '?query=' + encodeURIComponent(sq), 1, function (res) {
+                        var r = (res && Array.isArray(res.results)) ? res.results[0] : null;
+                        if (r && r.id && !seen[r.id]) {
+                            seen[r.id] = true;
+                            resolved.push({
+                                id: r.id,
+                                media: media,
+                                title: r.title || r.name || it.title,
+                                poster_path: r.poster_path || '',
+                                vote_average: r.vote_average || 0
+                            });
+                        }
+                        finishOne();
+                    }, finishOne);
+                });
+            }, function (err) {
+                if (err !== 'no_key') notify('❌ Ошибка Gemini AI (' + err + ')');
+            });
+        });
+    }
+
+    function openSavedAiShowcases() {
+        var list = getSavedAiShowcases();
+        var items = [{ title: '➕ Создать новую ИИ-витрину одной фразой', act: 'new' }];
+        list.forEach(function (sh, i) {
+            items.push({ title: '🤖 ' + sh.title, subtitle: 'Карточек: ' + (sh.items ? sh.items.length : 0), idx: i });
+        });
+        Lampa.Select.show({
+            title: '🤖 Мои ИИ-витрины',
+            items: items,
+            onSelect: function (sel) {
+                if (sel.act === 'new') openAiShowcaseGenerator();
+                else if (list[sel.idx]) openAiGridView(list[sel.idx].title, list[sel.idx].items);
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
+
+    // --- 4K-ИГРА «УГАДАЙ ПО 1 КАДРУ» ---
+    function openFrameQuizMenu() {
+        var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
+        Lampa.Select.show({
+            title: '🎯 Угадай по 1 кадру (Рекорд: ' + rec.bestScore + ' • Комбо x' + rec.bestCombo + ')',
+            items: [
+                { title: '🎌 Аниме', mode: 'anime' },
+                { title: '🎬 Фильмы', mode: 'movie' },
+                { title: '📺 Сериалы', mode: 'tv' },
+                { title: '🇰🇷 Дорамы', mode: 'dorama' },
+                { title: '🔥 Микс (всё сразу)', mode: 'mix' }
+            ],
+            onSelect: function (sel) {
+                Lampa.Activity.push({
+                    url: sel.mode,
+                    title: 'Угадай по кадру',
+                    component: 'lampa_suite_quiz',
+                    page: 1
+                });
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
+
+    function registerQuizComponent() {
+        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+        function SuiteQuizComponent(object) {
+            var mode = object.url || 'mix';
+            var scroll = new Lampa.Scroll({ mask: true, over: true });
+            var html = $('<div class="lampa-suite-quiz-wrap"></div>');
+            var pool = [];
+            var round = 0;
+            var totalRounds = 8;
+            var score = 0;
+            var combo = 0;
+            var maxCombo = 0;
+            var timerId = null;
+            var secsLeft = 15;
+            var answered = false;
+            var alive = true;
+
+            function stopTimer() {
+                if (timerId) { clearInterval(timerId); timerId = null; }
+            }
+
+            function getQuizEndpoint() {
+                var pg = Math.floor(Math.random() * 4) + 1;
+                if (mode === 'anime') return 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc&vote_count.gte=80&page=' + pg;
+                if (mode === 'movie') return 'discover/movie?without_genres=16&sort_by=popularity.desc&vote_count.gte=800&page=' + pg;
+                if (mode === 'tv') return 'discover/tv?without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=300&page=' + pg;
+                if (mode === 'dorama') return 'discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=60&page=' + pg;
+                return 'trending/all/week?page=' + pg;
+            }
+
+            function finishGame() {
+                stopTimer();
+                var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
+                rec.gamesPlayed = (rec.gamesPlayed || 0) + 1;
+                if (score > (rec.bestScore || 0)) rec.bestScore = score;
+                if (maxCombo > (rec.bestCombo || 0)) rec.bestCombo = maxCombo;
+                Lampa.Storage.set(STORAGE_QUIZ_RECORD, rec);
+                html.html(
+                    '<div style="text-align:center;padding:2.5em 1em;">' +
+                        '<div style="font-size:2em;font-weight:900;color:#e5b869;">🏆 Игра завершена!</div>' +
+                        '<div style="font-size:1.35em;color:#ffffff;margin-top:0.6em;">Счёт: ' + score + ' • Макс. комбо: x' + maxCombo + '</div>' +
+                        '<div style="font-size:0.98em;color:#10b981;margin-top:0.3em;">Лучший рекорд: ' + rec.bestScore + '</div>' +
+                        '<div class="lampa-suite-quiz-opts" style="margin-top:1.4em;">' +
+                            '<div class="lampa-suite-quiz-opt selector" data-q="again">🔁 Сыграть ещё</div>' +
+                            '<div class="lampa-suite-quiz-opt selector" data-q="exit">← Назад</div>' +
+                        '</div>' +
+                    '</div>'
+                );
+                html.find('[data-q="again"]').on('hover:enter click', function () {
+                    round = 0; score = 0; combo = 0; maxCombo = 0; loadRound();
+                });
+                html.find('[data-q="exit"]').on('hover:enter click', function () { Lampa.Activity.backward(); });
+                Lampa.Controller.collectionSet(scroll.render());
+                Lampa.Controller.collectionFocus(html.find('[data-q="again"]')[0], scroll.render());
+            }
+
+            function loadRound() {
+                if (!alive) return;
+                stopTimer();
+                if (round >= totalRounds || pool.length < 4) { finishGame(); return; }
+                answered = false;
+                secsLeft = 15;
+                var correct = pool[round];
+                var opts = [correct];
+                var guard = 0;
+                while (opts.length < 4 && guard < 40) {
+                    guard++;
+                    var cand = pool[Math.floor(Math.random() * pool.length)];
+                    if (cand && cand.id !== correct.id && opts.indexOf(cand) === -1) opts.push(cand);
+                }
+                opts.sort(function () { return Math.random() - 0.5; });
+
+                var frameUrl = Lampa.TMDB.image('t/p/w1280' + correct.backdrop_path);
+                html.html(
+                    '<div class="lampa-suite-quiz-top">' +
+                        '<span>🎯 Раунд ' + (round + 1) + ' / ' + totalRounds + '</span>' +
+                        '<span>Счёт: ' + score + ' • Комбо x' + Math.max(1, combo) + '</span>' +
+                    '</div>' +
+                    '<div class="lampa-suite-quiz-frame"><img src="' + frameUrl + '" alt="" /></div>' +
+                    '<div class="lampa-suite-quiz-bar"><div class="lampa-suite-quiz-bar-fill"></div></div>' +
+                    '<div class="lampa-suite-quiz-opts"></div>'
+                );
+                var optsWrap = html.find('.lampa-suite-quiz-opts');
+                var barFill = html.find('.lampa-suite-quiz-bar-fill');
+
+                function revealAnswer(pickedId) {
+                    if (answered) return;
+                    answered = true;
+                    stopTimer();
+                    var ok = pickedId === correct.id;
+                    if (ok) {
+                        combo++;
+                        if (combo > maxCombo) maxCombo = combo;
+                        score += 100 * combo + secsLeft * 5;
+                    } else {
+                        combo = 0;
+                    }
+                    optsWrap.find('.lampa-suite-quiz-opt').each(function () {
+                        var id = $(this).data('id');
+                        if (id === correct.id) $(this).addClass('ok');
+                        else if (id === pickedId) $(this).addClass('bad');
+                    });
+                    var nav = $(
+                        '<div class="lampa-suite-quiz-opts" style="margin-top:0.75em;">' +
+                            '<div class="lampa-suite-quiz-opt selector" data-a="next">' + (round + 1 < totalRounds ? '▶ Следующий кадр' : '🏆 Результаты') + '</div>' +
+                            '<div class="lampa-suite-quiz-opt selector" data-a="open">🎬 Открыть карточку</div>' +
+                        '</div>'
+                    );
+                    nav.find('[data-a="next"]').on('hover:enter click', function () { round++; loadRound(); });
+                    nav.find('[data-a="open"]').on('hover:enter click', function () {
+                        openCardDirectly(correct, correct.media_type === 'tv' || (correct.name && !correct.title) ? 'tv' : 'movie');
+                    });
+                    html.append(nav);
+                    Lampa.Controller.collectionSet(scroll.render());
+                    Lampa.Controller.collectionFocus(nav.find('[data-a="next"]')[0], scroll.render());
+                }
+
+                opts.forEach(function (o) {
+                    var btn = $('<div class="lampa-suite-quiz-opt selector">' + (o.title || o.name || '—') + '</div>');
+                    btn.data('id', o.id);
+                    btn.on('hover:enter click', function () { revealAnswer(o.id); });
+                    optsWrap.append(btn);
+                });
+
+                Lampa.Controller.collectionSet(scroll.render());
+                Lampa.Controller.collectionFocus(optsWrap.find('.selector')[0], scroll.render());
+
+                timerId = setInterval(function () {
+                    if (!alive || answered) { stopTimer(); return; }
+                    secsLeft--;
+                    barFill.css('width', Math.max(0, (secsLeft / 15) * 100) + '%');
+                    if (secsLeft <= 0) revealAnswer(-1);
+                }, 1000);
+            }
+
+            this.create = function () {
+                var self = this;
+                this.activity.loader(true);
+                scroll.append(html);
+                fetchTmdb(getQuizEndpoint(), null, function (res) {
+                    self.activity.loader(false);
+                    pool = ((res && Array.isArray(res.results)) ? res.results : []).filter(function (x) { return x && x.backdrop_path && (x.title || x.name); });
+                    pool.sort(function () { return Math.random() - 0.5; });
+                    loadRound();
+                }, function () {
+                    self.activity.loader(false);
+                    html.html('<div class="lampa-suite-lib-empty">Ошибка загрузки кадров TMDB</div>');
+                });
+                return this.render();
+            };
+            this.start = function () {
+                Lampa.Controller.add('content', {
+                    toggle: function () { Lampa.Controller.collectionSet(scroll.render()); },
+                    left: function () { if (Navigator.canmove('left')) Navigator.move('left'); },
+                    right: function () { Navigator.move('right'); },
+                    up: function () { Navigator.move('up'); },
+                    down: function () { Navigator.move('down'); },
+                    back: function () { stopTimer(); Lampa.Activity.backward(); }
+                });
+                Lampa.Controller.toggle('content');
+            };
+            this.pause = function () { stopTimer(); };
+            this.stop = function () { stopTimer(); };
+            this.render = function () { return scroll.render(); };
+            this.destroy = function () { alive = false; stopTimer(); scroll.destroy(); };
+        }
+        Lampa.Component.add('lampa_suite_quiz', SuiteQuizComponent);
+    }
+
+    // --- ЕЖЕНЕДЕЛЬНЫЙ ИИ-ДАЙДЖЕСТ ПРЕМЬЕР ---
+    function openWeeklyAiDigest() {
+        notify('📰 Собираем свежий дайджест кино, дорам и аниме...');
+        var moviesList = [];
+        var animeList = [];
+        var pending = 2;
+        function done() {
+            pending--;
+            if (pending > 0) return;
+            var all = moviesList.slice(0, 6).concat(animeList.slice(0, 6));
+            if (!all.length) {
+                notify('Не удалось загрузить премьеры недели');
+                return;
+            }
+            var rawSummary = all.map(function (it) {
+                return (it.title || it.name) + ' (★' + (it.vote_average ? Number(it.vote_average).toFixed(1) : '?') + ')';
+            }).join(', ');
+            function showListPicker(aiNote) {
+                var items = [];
+                if (aiNote) {
+                    items.push({ title: '📰 Читать полный ИИ-дайджест выходных', subtitle: aiNote.slice(0, 90), readAi: true });
+                }
+                all.forEach(function (it) {
+                    var isTv = !!(it.name && !it.title);
+                    items.push({
+                        title: (isTv ? '🎌 ' : '🎬 ') + (it.title || it.name),
+                        subtitle: '★ ' + (it.vote_average ? Number(it.vote_average).toFixed(1) : '—'),
+                        movie: it,
+                        media: isTv ? 'tv' : 'movie'
+                    });
+                });
+                Lampa.Select.show({
+                    title: '📰 Дайджест премьер недели',
+                    items: items,
+                    onSelect: function (sel) {
+                        if (sel.readAi) showAiTextModal('📰 Еженедельный ИИ-Дайджест', aiNote);
+                        else openCardDirectly(sel.movie, sel.media);
+                    },
+                    onBack: function () { Lampa.Controller.toggle('content'); }
+                });
+            }
+            if (!String(getSetting('suite_gemini_key') || '').trim()) {
+                showListPicker('');
+                return;
+            }
+            var prompt = 'Составь короткий живой дайджест "Что смотреть в эти выходные" (3–4 абзаца без markdown-звёздочек) на русском на основе свежих релизов: ' + rawSummary;
+            callGeminiAi(prompt, function (text) { showListPicker(text); }, function () { showListPicker(''); });
+        }
+        fetchTmdb('movie/now_playing', 1, function (r) {
+            moviesList = filterOutBlacklisted((r && r.results) ? r.results : []);
+            done();
+        }, done);
+        fetchAniListAnimeRow('season_popular', 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc', function (r) {
+            animeList = r || [];
+            done();
+        });
+    }
+
+    // --- 🚀 ПУЛЬС 24Ч — ВЗЛЁТ ДНЯ ---
+    function openPulse24hMenu() {
+        notify('🚀 Вычисляем главные прорывы последних 24 часов...');
+        var dayList = [];
+        var weekMap = {};
+        var pending = 2;
+        function finish() {
+            pending--;
+            if (pending > 0) return;
+            var surged = [];
+            for (var i = 0; i < dayList.length; i++) {
+                var it = dayList[i];
+                if (!it || !it.id || isHiddenFromCatalog(it.id)) continue;
+                var wRank = weekMap[it.id];
+                var boost = wRank === undefined ? 99 : (wRank - i);
+                surged.push({ item: it, boost: boost, isNew: wRank === undefined, dayRank: i + 1 });
+            }
+            surged.sort(function (a, b) { return b.boost - a.boost; });
+            var top = surged.slice(0, 14);
+            if (!top.length) {
+                notify('Нет свежих данных трендов');
+                return;
+            }
+            Lampa.Select.show({
+                title: '🚀 Пульс 24ч — Взлёт дня',
+                items: top.map(function (s) {
+                    var badge = s.isNew ? '🚀 НОВИНКА ДНЯ' : (s.boost > 0 ? ('📈 +' + s.boost + ' позиций за 24ч') : ('🔥 Топ #' + s.dayRank));
+                    return {
+                        title: (s.item.title || s.item.name) + ' — ' + badge,
+                        subtitle: '★ ' + (s.item.vote_average ? Number(s.item.vote_average).toFixed(1) : '—'),
+                        item: s.item
+                    };
+                }),
+                onSelect: function (sel) {
+                    var m = sel.item.media_type === 'tv' || (sel.item.name && !sel.item.title) ? 'tv' : 'movie';
+                    openCardDirectly(sel.item, m);
+                },
+                onBack: function () { Lampa.Controller.toggle('content'); }
+            });
+        }
+        fetchTmdb('trending/all/day', 1, function (r) {
+            dayList = (r && Array.isArray(r.results)) ? r.results : [];
+            finish();
+        }, finish);
+        fetchTmdb('trending/all/week', 1, function (r) {
+            var arr = (r && Array.isArray(r.results)) ? r.results : [];
+            for (var i = 0; i < arr.length; i++) {
+                if (arr[i] && arr[i].id) weekMap[arr[i].id] = i;
+            }
+            finish();
+        }, finish);
+    }
+
     function startPlugin() {
         if (window[PLUGIN_ID + '_loaded']) return;
         window[PLUGIN_ID + '_loaded'] = true;
@@ -7713,6 +9375,8 @@
         absorbKeyFromScriptUrl();
         registerSectionComponent();
         registerLibraryComponent();
+        registerAiGridComponent();
+        registerQuizComponent();
         addSettings();
         applyStyles();
         initAnimeBackgroundEngine();
@@ -7724,17 +9388,24 @@
         initHomeQuickTiles();
         initUiSounds();
         syncMenuAndHeader();
+        runBootIntro();
 
-        // Фильтрация отмеченных фильмов на Главной/category_full + бейджи статуса в ручном поиске
+        // Фильтрация отмеченных фильмов + авто-очистка памяти VIDAA RAM Boost каждые 6 переходов
+        var activityTransitionCount = 0;
         if (Lampa.Listener && Lampa.Listener.follow) {
             Lampa.Listener.follow('activity', function (e) {
                 if (e && e.type === 'start') {
-                    setTimeout(applyDomCatalogFilters, 300);
-                    setTimeout(applyDomCatalogFilters, 1200);
+                    lastDomFilterSig = '';
+                    setTimeout(function () { applyDomCatalogFilters(true); }, 250);
+                    setTimeout(function () { applyDomCatalogFilters(false); }, 1100);
+                    activityTransitionCount++;
+                    if (getSetting('suite_ram_boost') && activityTransitionCount % 6 === 0) {
+                        setTimeout(function () { runVidaaRamBoost(false); }, 900);
+                    }
                 }
             });
         }
-        setInterval(applyDomCatalogFilters, 1500);
+        setInterval(function () { applyDomCatalogFilters(false); }, 5000);
 
         // Авто-возврат из «Просмотрено» в «Смотрю», если вышел новый сезон
         setTimeout(checkWatchedNewSeasons, 8000);
