@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '4.2.1';
+    var PLUGIN_VERSION = '4.2.2';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -48,6 +48,7 @@
         suite_compact_cards: true,
         suite_force_tmdb: true,
         suite_hide_mods_tv_home: true,
+        suite_clean_home_rows: true,
         suite_mods_tv_action: '',
         suite_bg_pack: 'all_winter',
         suite_bg_interval: '45',
@@ -143,7 +144,7 @@
                 title: '💿 Новинки в цифре (последние 35 дней)',
                 subtitle: 'Только официальный цифровой релиз (без экранок)',
                 media: 'movie',
-                url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc'
+                url: 'discover/movie?region=US&with_release_type=4&release_date.gte=' + getDaysAgoIso(60) + '&release_date.lte=' + today + '&vote_count.gte=5&sort_by=popularity.desc'
             },
             {
                 group: '💿 Свежее в цифре (WEB-DL)',
@@ -599,6 +600,9 @@
             }
             Lampa.Storage.set('lampa_suite_migrated_v42', true);
         }
+        if (getSetting('suite_clean_home_rows')) {
+            Lampa.Storage.set('shots_in_main', false);
+        }
     }
 
     function notify(text) {
@@ -792,9 +796,9 @@
         if (!movie) return 'movies';
         if (typeof detectMovieCategory === 'function') {
             var cat = detectMovieCategory(movie);
-            if (cat === 'anime') return 'anime';
-            if (cat === 'dorama') return 'dorama';
-            if (cat === 'tv') return 'tv';
+            if (cat && cat.isAnime) return 'anime';
+            if (cat && cat.isDorama) return 'dorama';
+            if (cat && cat.isTv) return 'tv';
             return 'movies';
         }
         return (movie.first_air_date || (movie.name && !movie.title)) ? 'tv' : 'movies';
@@ -1061,7 +1065,7 @@
                 } else if (sel.act === 'chip') {
                     var today = getTodayIso();
                     if (sel.chip === 'digital') {
-                        openCollectionWithSort({ title: '💿 Свежее в цифре', media: 'movie', url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc' }, 'default');
+                        openCollectionWithSort({ title: '💿 Свежее в цифре', media: 'movie', url: 'discover/movie?region=US&with_release_type=4&release_date.gte=' + getDaysAgoIso(60) + '&release_date.lte=' + today + '&vote_count.gte=5&sort_by=popularity.desc' }, 'default');
                     } else if (sel.chip === 'new_movies') {
                         openCollectionWithSort({ title: '🔥 Новинки кино', media: 'movie', url: 'discover/movie?primary_release_date.gte=' + getDaysAgoIso(90) + '&primary_release_date.lte=' + today + '&vote_count.gte=15&sort_by=primary_release_date.desc' }, 'default');
                     } else if (sel.chip === 'anime_now') {
@@ -1234,25 +1238,95 @@
         });
     }
 
-    // Скрытие отмеченных фильмов на Главной/category_full + бейджи статуса в ручном поиске
+    // Мгновенное расширение видимых карточек в каждой ленте (до 10 шт.) и принудительная загрузка постеров
+    function expandVisibleLineCards(compInstance) {
+        try {
+            if (compInstance && Array.isArray(compInstance.items)) {
+                for (var i = 0; i < compInstance.items.length; i++) {
+                    var line = compInstance.items[i];
+                    if (!line) continue;
+                    line.view = 10;
+                    if (line.params) line.params.view = 10;
+                    if (Array.isArray(line.items) && line.data && Array.isArray(line.data.results) && typeof line.append === 'function') {
+                        var limit = Math.min(10, line.data.results.length);
+                        var guard = 0;
+                        while (line.items.length < limit && guard < 10) {
+                            var beforeLen = line.items.length;
+                            try { line.append(line.data.results[beforeLen]); } catch (eApp) { break; }
+                            if (line.items.length === beforeLen) break;
+                            guard++;
+                        }
+                    }
+                    if (typeof line.visible === 'function') {
+                        try { line.visible(); } catch (eLv) {}
+                    }
+                    if (Array.isArray(line.items)) {
+                        for (var j = 0; j < line.items.length; j++) {
+                            var cardObj = line.items[j];
+                            if (cardObj && typeof cardObj.visible === 'function') {
+                                try { cardObj.visible(); } catch (eCv) {}
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e) {}
+
+        // Дополнительно догружаем постеры у первых 10 карточек каждой видимой ленты
+        var activeWrap = document.querySelector('.activity--active') || document;
+        var lines = activeWrap.querySelectorAll('.items-line');
+        for (var l = 0; l < lines.length; l++) {
+            var imgs = lines[l].querySelectorAll('.card img[data-src]');
+            for (var m = 0; m < imgs.length && m < 10; m++) {
+                var img = imgs[m];
+                var dsrc = img.getAttribute('data-src');
+                if (dsrc && (!img.getAttribute('src') || img.getAttribute('src').indexOf('data:image') === 0)) {
+                    img.setAttribute('src', dsrc);
+                }
+            }
+        }
+    }
+
+    // Скрытие отмеченных фильмов на Главной/category_full, очистка Shots/Продолжить + бейджи в поиске
     function applyDomCatalogFilters() {
         var act = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
         var comp = act ? (act.component || '') : '';
         var isSearch = (comp === 'search' || (act && String(act.url || '').indexOf('search/') === 0));
         var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite');
+        var needRefocus = false;
+        var removedTopRow = false;
 
-        if (comp === 'main' && getSetting('suite_hide_mods_tv_home')) {
-            $('.items-line').each(function () {
-                var t = String($(this).find('.items-line__title').text() || '');
-                if (/MODS.?s\s*TV|MODS\s*TV|IPTV/i.test(t)) {
-                    $(this).hide();
+        if (comp === 'main') {
+            var cleanHome = !!getSetting('suite_clean_home_rows');
+            var hideMods = !!getSetting('suite_hide_mods_tv_home');
+            $('.activity--active .items-line').each(function (idx) {
+                var rowEl = $(this);
+                var t = String(rowEl.find('.items-line__title').text() || '');
+                var removeRow = false;
+                var isTop = idx <= 1;
+
+                if (hideMods && /MODS.?s\s*TV|MODS\s*TV|IPTV/i.test(t)) {
+                    removeRow = true;
+                }
+                if (!removeRow && cleanHome) {
+                    if (/^\s*Shots\b|Шотс/i.test(t) || rowEl.find('.shots-card, [class*="shots"]').length) {
+                        removeRow = true;
+                    } else if (/Продолжить просмотр/i.test(t)) {
+                        removeRow = true;
+                    }
+                }
+                if (removeRow) {
+                    if (rowEl.find('.focus').length) needRefocus = true;
+                    if (isTop) removedTopRow = true;
+                    rowEl.find('.selector').removeClass('selector focus');
+                    rowEl.remove();
                 }
             });
         }
 
         if (isLibrary) return;
 
-        var cards = document.querySelectorAll('.card:not(.lampa-suite-more-card):not(.lampa-suite-lib-card)');
+        var cards = document.querySelectorAll('.activity--active .card:not(.lampa-suite-more-card):not(.lampa-suite-lib-card)');
         for (var i = 0; i < cards.length; i++) {
             var el = cards[i];
             var data = $(el).data('item') || el.card_data || null;
@@ -1272,7 +1346,30 @@
                 el.style.display = '';
             } else if (comp === 'main' || comp === 'category_full') {
                 if (isHiddenFromCatalog(data.id)) {
+                    if (el.classList.contains('focus')) needRefocus = true;
+                    el.classList.remove('selector');
+                    el.classList.remove('focus');
                     el.style.display = 'none';
+                }
+            }
+        }
+
+        if (comp === 'main') {
+            var mainComp = (act && act.activity && typeof act.activity.component === 'function') ? act.activity.component() : null;
+            expandVisibleLineCards(mainComp);
+
+            var modalOpen = $('.modal').length || $('.selectbox').length || $('.menu.menu--open').length;
+            if (!modalOpen && (needRefocus || !$('.activity--active .card.focus:visible').length)) {
+                if (removedTopRow && mainComp && mainComp.scroll && typeof mainComp.scroll.scroll === 'function') {
+                    try { mainComp.scroll.scroll(0); } catch (eSc) {}
+                }
+                var activeRender = (act && act.activity && typeof act.activity.render === 'function') ? act.activity.render() : $('.activity--active');
+                var firstCard = activeRender.find('.card.selector:visible').first();
+                if (firstCard.length && Lampa.Controller && Lampa.Controller.collectionFocus) {
+                    try {
+                        Lampa.Controller.collectionSet(activeRender);
+                        Lampa.Controller.collectionFocus(firstCard[0], activeRender);
+                    } catch (eFc) {}
                 }
             }
         }
@@ -1790,10 +1887,15 @@
             css.push('.head__actions > .head__action:not(.lampa-suite-head-btn):not(.open--search):not(.open--settings), .head__actions .lampa-suite-sleep-btn { display: none !important; }');
         }
 
-        // Компактные карточки: 2 ПОЛНЫХ ряда на экране ТВ с названиями
+        // Скрываем сломанную ленту Shots на Главной при включённой очистке
+        if (getSetting('suite_clean_home_rows')) {
+            css.push('.shots-line, .items-line--shots, .shots-card { display: none !important; }');
+        }
+
+        // Компактные карточки: 2 ПОЛНЫХ ряда на экране ТВ с названиями на всю ширину
         if (getSetting('suite_compact_cards')) {
             css.push('.head { padding-top: 0.35em !important; padding-bottom: 0.35em !important; }');
-            css.push('.card:not(.card--wide):not(.card--collection):not(.lampa-suite-lib-card) { width: 7.9em !important; }');
+            css.push('.card:not(.card--wide):not(.card--collection):not(.lampa-suite-lib-card) { width: 8.4em !important; }');
             css.push('.card.card--wide { width: 15.5em !important; }');
             css.push('.items-line { margin-bottom: 0.32em !important; }');
             css.push('.items-line__head { margin-bottom: 0.65em !important; padding-top: 0.1em !important; }');
@@ -4296,7 +4398,7 @@
                 {
                     title: 'Свежее в цифре (WEB-DL, без экранок)',
                     media: 'movie',
-                    url: 'discover/movie?with_release_type=4&release_date.gte=' + getDaysAgoIso(35) + '&release_date.lte=' + today + '&vote_count.gte=15&sort_by=popularity.desc'
+                    url: 'discover/movie?region=US&with_release_type=4&release_date.gte=' + getDaysAgoIso(60) + '&release_date.lte=' + today + '&vote_count.gte=5&sort_by=popularity.desc'
                 },
                 {
                     title: 'Новинки кино',
@@ -4602,6 +4704,7 @@
                                 title: row.title,
                                 url: resolvedUrl,
                                 total_pages: totalPages || 1,
+                                view: 10,
                                 card_events: {
                                     onEnter: function (target, item) {
                                         if (item && item.lampa_suite_more && item.lampa_suite_row) {
@@ -4625,7 +4728,7 @@
                                 handleRowResults(res, tp, resolvedUrl);
                             });
                         } else {
-                            fetchFilteredTmdb(resolvedUrl, 12, function (res, tp) {
+                            fetchFilteredTmdb(resolvedUrl, 16, function (res, tp) {
                                 handleRowResults(res, tp, resolvedUrl);
                             });
                         }
@@ -4672,8 +4775,12 @@
                         return;
                     }
                     self.build(readyRows);
+                    expandVisibleLineCards(self);
                     setTimeout(decorateMoreCards, 60);
-                    setTimeout(decorateMoreCards, 350);
+                    setTimeout(function () {
+                        expandVisibleLineCards(self);
+                        decorateMoreCards();
+                    }, 220);
                 }
 
                 return this.render();
@@ -5306,6 +5413,17 @@
             param: { name: 'suite_hide_mods_tv_home', type: 'trigger', default: DEFAULTS.suite_hide_mods_tv_home },
             field: { name: 'Скрыть ленту MODS\'s TV с Главной', description: 'Убирает каналы с Главной (они доступны в «📺 ТВ МОДС»)' },
             onChange: applyDomCatalogFilters
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_UI,
+            param: { name: 'suite_clean_home_rows', type: 'trigger', default: DEFAULTS.suite_clean_home_rows },
+            field: { name: 'Убрать Shots и «Продолжить» с Главной', description: 'Убирает сломанную ленту Shots и дубль Продолжить (остаётся в «Смотрю»)' },
+            onChange: function () {
+                Lampa.Storage.set('shots_in_main', !getSetting('suite_clean_home_rows'));
+                applyStyles();
+                applyDomCatalogFilters();
+            }
         });
 
         Lampa.SettingsApi.addParam({
