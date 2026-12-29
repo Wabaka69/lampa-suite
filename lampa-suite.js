@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.3';
+    var PLUGIN_VERSION = '5.0.4';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -2038,6 +2038,13 @@
         css.push('.lampa-suite-lib-grid { display: flex; flex-wrap: wrap; gap: 0.85em; }');
         css.push('.lampa-suite-grid-row { display: flex; flex-wrap: nowrap; gap: 0.85em; margin-bottom: 0.9em; padding: 0 1.4em; align-items: flex-start; }');
         css.push('.lampa-suite-top-block { padding: 0.45em 1.4em 0.1em 1.4em; }');
+        css.push('.lampa-suite-page { position: relative; width: 100%; height: calc(100vh - 4.6em); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }');
+        css.push('.lampa-suite-page-sticky { flex: 0 0 auto; position: relative; z-index: 4; padding: 0.35em 1.4em 0.1em 1.4em; }');
+        css.push('.lampa-suite-page-viewport { flex: 1 1 auto; position: relative; overflow: hidden; width: 100%; }');
+        css.push('.lampa-suite-page-track { position: relative; width: 100%; will-change: transform; transition: transform 0.14s ease-out; transform: translate3d(0, 0, 0); padding: 0.25em 0 5em 0; }');
+        css.push('.lampa-suite-scrollbar { position: absolute; top: 0.4em; right: 0.45em; bottom: 0.8em; width: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); z-index: 6; pointer-events: none; display: none; }');
+        css.push('.lampa-suite-scrollbar-thumb { position: absolute; left: 0; top: 0; width: 100%; height: 28%; border-radius: 99px; background: #e5b869; will-change: transform; transition: transform 0.14s ease-out; }');
+        css.push('.lampa-suite-row-ind { font-size: 0.8em; font-weight: 700; color: #10b981; }');
         css.push('.lampa-suite-lib-card { width: 8.4em !important; margin: 0 !important; flex: 0 0 8.4em !important; }');
         css.push('.lampa-suite-lib-empty { padding: 2.2em 1em; text-align: center; color: #e5e7eb; font-size: 1.05em; opacity: 0.85; }');
         css.push('.lampa-suite-pulse-card { width: 8.8em !important; margin: 0 !important; flex: 0 0 8.8em !important; }');
@@ -5221,14 +5228,98 @@
         });
     }
 
+    // --- СОБСТВЕННЫЙ GPU TV-СКРОЛЛЕР С ЛИПКИМ БАННЕРОМ И ПОЛЗУНКОМ (0 ЛАГОВ НА VIDAA) ---
+    function createSuitePageScroller() {
+        var root = $('<div class="lampa-suite-page"></div>');
+        var sticky = $('<div class="lampa-suite-page-sticky"></div>');
+        var viewport = $('<div class="lampa-suite-page-viewport"></div>');
+        var track = $('<div class="lampa-suite-page-track"></div>');
+        var bar = $('<div class="lampa-suite-scrollbar"></div>');
+        var thumb = $('<div class="lampa-suite-scrollbar-thumb"></div>');
+        bar.append(thumb);
+        viewport.append(track).append(bar);
+        root.append(sticky).append(viewport);
+
+        var curY = 0;
+
+        function computeMetrics() {
+            var vpEl = viewport[0];
+            var trEl = track[0];
+            var viewH = (vpEl && vpEl.clientHeight) ? vpEl.clientHeight : 500;
+            var trackH = (trEl && trEl.scrollHeight) ? trEl.scrollHeight : 0;
+            var maxY = Math.max(0, trackH - viewH);
+            return { viewH: viewH, trackH: trackH, maxY: maxY };
+        }
+
+        function applyY(y) {
+            var m = computeMetrics();
+            curY = Math.max(0, Math.min(m.maxY, Math.round(y || 0)));
+            if (track[0]) {
+                track[0].style.transform = 'translate3d(0, -' + curY + 'px, 0)';
+            }
+            if (bar[0] && thumb[0]) {
+                if (m.maxY > 20) {
+                    bar[0].style.display = 'block';
+                    var pctH = Math.max(16, Math.min(85, Math.round((m.viewH / m.trackH) * 100)));
+                    thumb[0].style.height = pctH + '%';
+                    var barH = bar[0].clientHeight || m.viewH;
+                    var thumbH = Math.round((pctH / 100) * barH);
+                    var maxThumbY = Math.max(0, barH - thumbH);
+                    var ratio = m.maxY > 0 ? (curY / m.maxY) : 0;
+                    thumb[0].style.transform = 'translate3d(0, ' + Math.round(ratio * maxThumbY) + 'px, 0)';
+                } else {
+                    bar[0].style.display = 'none';
+                }
+            }
+        }
+
+        return {
+            render: function () { return root; },
+            clear: function () {
+                sticky.empty();
+                track.empty();
+                curY = 0;
+                if (track[0]) track[0].style.transform = 'translate3d(0, 0, 0)';
+                if (bar[0]) bar[0].style.display = 'none';
+            },
+            setSticky: function (jqEl) {
+                sticky.empty();
+                if (jqEl) sticky.append(jqEl);
+            },
+            appendRow: function (jqEl) {
+                if (jqEl) track.append(jqEl);
+            },
+            scrollToTop: function () {
+                applyY(0);
+            },
+            scrollToEl: function (domOrJqEl) {
+                var el = domOrJqEl && domOrJqEl[0] ? domOrJqEl[0] : domOrJqEl;
+                var trEl = track[0];
+                if (!el || !trEl) return;
+                var elTop = 0;
+                var node = el;
+                while (node && node !== trEl) {
+                    elTop += (node.offsetTop || 0);
+                    node = node.offsetParent;
+                }
+                applyY(Math.max(0, elTop - 10));
+            },
+            refreshBar: function () {
+                applyY(curY);
+            },
+            destroy: function () {
+                root.remove();
+            }
+        };
+    }
+
     function registerLibraryComponent() {
-        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+        if (!Lampa.Component || !Lampa.Component.add) return;
 
         function SuiteLibraryComponent(object) {
             var mode = object.url || 'watching';
             var catFilter = 'all';
-            var scroll = new Lampa.Scroll({ mask: true, over: true });
-            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var pager = createSuitePageScroller();
             var lastFocus = null;
             var bannerEl = null;
 
@@ -5313,10 +5404,11 @@
             }
 
             function renderList() {
-                html.empty();
+                pager.clear();
+                var topBlock = $('<div></div>');
                 var titleText = mode === 'watching' ? '▶️ Смотрю' : (mode === 'watched' ? '✅ Просмотрено' : '🚫 Скрытые (Не интересно)');
                 var header = $('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">' + titleText + '</div></div>');
-                html.append(header);
+                topBlock.append(header);
 
                 var tabs = $('<div class="lampa-suite-lib-tabs"></div>');
                 var defs = [
@@ -5331,10 +5423,10 @@
                     t.on('hover:enter click', function () {
                         catFilter = d.id;
                         renderList();
-                        Lampa.Controller.collectionSet(scroll.render());
-                        Lampa.Controller.collectionFocus(false, scroll.render());
+                        Lampa.Controller.collectionSet(pager.render());
+                        Lampa.Controller.collectionFocus(false, pager.render());
                     });
-                    t.on('hover:focus', function () { lastFocus = this; scroll.update($(this), true); });
+                    t.on('hover:focus', function () { lastFocus = this; pager.scrollToTop(); });
                     tabs.append(t);
                 });
 
@@ -5343,79 +5435,85 @@
                     histTab.on('hover:enter click', function () {
                         Lampa.Activity.push({ url: '', title: 'История и Продолжить просмотр', component: 'favorite', type: 'history', page: 1 });
                     });
+                    histTab.on('hover:focus', function () { lastFocus = this; pager.scrollToTop(); });
                     tabs.append(histTab);
                 } else if (mode === 'watched') {
                     var ignTab = $('<div class="lampa-suite-lib-tab selector">🚫 Скрытые</div>');
                     ignTab.on('hover:enter click', function () { openLibraryScreen('ignored'); });
+                    ignTab.on('hover:focus', function () { lastFocus = this; pager.scrollToTop(); });
                     tabs.append(ignTab);
                 }
-                html.append(tabs);
+                topBlock.append(tabs);
 
                 if (mode === 'watching') {
                     bannerEl = $('<div class="lampa-suite-lib-banner">🗓️ Проверяем ближайшие серии недели...</div>');
-                    html.append(bannerEl);
                 } else if (mode === 'watched') {
                     bannerEl = $('<div class="lampa-suite-lib-banner">' + buildStatsText() + '</div>');
-                    html.append(bannerEl);
                 } else {
                     bannerEl = $('<div class="lampa-suite-lib-banner">🚫 Эти тайтлы скрыты из всех лент и рулетки. Выберите карточку, чтобы вернуть в каталоги.</div>');
-                    html.append(bannerEl);
                 }
+                topBlock.append(bannerEl);
+                pager.setSticky(topBlock);
 
                 var items = getLibraryList(mode, catFilter);
                 if (!items.length) {
-                    html.append('<div class="lampa-suite-lib-empty">Список пока пуст. Отмечайте фильмы кнопкой «Статус» в карточке или смотрите 3+ мин для автодобавления в «Смотрю».</div>');
+                    pager.appendRow($('<div class="lampa-suite-lib-empty">Список пока пуст. Отмечайте фильмы кнопкой «Статус» в карточке или смотрите 3+ мин для автодобавления в «Смотрю».</div>'));
                 } else {
-                    var grid = $('<div class="lampa-suite-lib-grid"></div>');
-                    items.forEach(function (it) {
-                        var nm = it.title || it.name || 'Без названия';
-                        var yr = (it.release_date || it.first_air_date || '').slice(0, 4);
-                        var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
-                        var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
-                        var pillHtml = '';
-                        var epProg = (it.media === 'tv') ? formatEpisodeProgress(it) : '';
-                        if (it.hasNewSeason) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--season">🔥 Новый сезон!</div>';
-                        else if (it.hasNewEp) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--watching">🆕 Новая серия</div>';
-                        else if (epProg) pillHtml = '<div class="lampa-suite-status-pill">▶ ' + epProg + (it.voice ? ' • ' + it.voice : '') + '</div>';
-                        else if (it.voice) pillHtml = '<div class="lampa-suite-status-pill">🎙 ' + it.voice + '</div>';
+                    var perRow = 6;
+                    for (var rStart = 0; rStart < items.length; rStart += perRow) {
+                        (function (rowItems) {
+                            var rowEl = $('<div class="lampa-suite-grid-row"></div>');
+                            rowItems.forEach(function (it) {
+                                var nm = it.title || it.name || 'Без названия';
+                                var yr = (it.release_date || it.first_air_date || '').slice(0, 4);
+                                var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
+                                var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
+                                var pillHtml = '';
+                                var epProg = (it.media === 'tv') ? formatEpisodeProgress(it) : '';
+                                if (it.hasNewSeason) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--season">🔥 Новый сезон!</div>';
+                                else if (it.hasNewEp) pillHtml = '<div class="lampa-suite-status-pill lampa-suite-status-pill--watching">🆕 Новая серия</div>';
+                                else if (epProg) pillHtml = '<div class="lampa-suite-status-pill">▶ ' + epProg + (it.voice ? ' • ' + it.voice : '') + '</div>';
+                                else if (it.voice) pillHtml = '<div class="lampa-suite-status-pill">🎙 ' + it.voice + '</div>';
 
-                        var card = $(
-                            '<div class="card selector lampa-suite-lib-card">' +
-                                '<div class="card__view">' +
-                                    (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
-                                    (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
-                                    '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
-                                    pillHtml +
-                                '</div>' +
-                                '<div class="card__title">' + nm + '</div>' +
-                                (yr ? '<div class="card__age">' + yr + '</div>' : '') +
-                            '</div>'
-                        );
-                        card.on('hover:enter click', function () {
-                            if (it.hasNewEp || it.hasNewSeason) {
-                                var map = getLibraryMap();
-                                if (map[String(it.id)]) {
-                                    map[String(it.id)].hasNewEp = false;
-                                    map[String(it.id)].hasNewSeason = false;
-                                    saveLibraryMap(map);
-                                }
-                            }
-                            openCardDirectly(it, it.media);
-                        });
-                        card.on('hover:focus', function () {
-                            lastFocus = this;
-                            scroll.update($(this), true);
-                        });
-                        grid.append(card);
-                    });
-                    html.append(grid);
+                                var card = $(
+                                    '<div class="card selector lampa-suite-lib-card">' +
+                                        '<div class="card__view">' +
+                                            (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
+                                            (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
+                                            '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
+                                            pillHtml +
+                                        '</div>' +
+                                        '<div class="card__title">' + nm + '</div>' +
+                                        (yr ? '<div class="card__age">' + yr + '</div>' : '') +
+                                    '</div>'
+                                );
+                                card.on('hover:enter click', function () {
+                                    if (it.hasNewEp || it.hasNewSeason) {
+                                        var map = getLibraryMap();
+                                        if (map[String(it.id)]) {
+                                            map[String(it.id)].hasNewEp = false;
+                                            map[String(it.id)].hasNewSeason = false;
+                                            saveLibraryMap(map);
+                                        }
+                                    }
+                                    openCardDirectly(it, it.media);
+                                });
+                                card.on('hover:focus', function () {
+                                    lastFocus = this;
+                                    pager.scrollToEl(rowEl);
+                                });
+                                rowEl.append(card);
+                            });
+                            pager.appendRow(rowEl);
+                        })(items.slice(rStart, rStart + perRow));
+                    }
                 }
+                pager.refreshBar();
+                setTimeout(function () { pager.refreshBar(); }, 100);
             }
 
             this.create = function () {
                 this.activity.loader(false);
-                if (typeof scroll.minus === 'function') scroll.minus();
-                scroll.append(html);
                 renderList();
                 if (mode === 'watching') setTimeout(loadWatchingWeekBanner, 150);
                 return this.render();
@@ -5424,8 +5522,8 @@
             this.start = function () {
                 Lampa.Controller.add('content', {
                     toggle: function () {
-                        Lampa.Controller.collectionSet(scroll.render());
-                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                        Lampa.Controller.collectionSet(pager.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, pager.render());
                     },
                     left: function () {
                         if (Navigator.canmove('left')) Navigator.move('left');
@@ -5444,8 +5542,8 @@
 
             this.pause = function () {};
             this.stop = function () {};
-            this.render = function () { return scroll.render(); };
-            this.destroy = function () { scroll.destroy(); html.remove(); };
+            this.render = function () { return pager.render(); };
+            this.destroy = function () { pager.destroy(); };
         }
 
         Lampa.Component.add('lampa_suite_library', SuiteLibraryComponent);
@@ -9123,47 +9221,53 @@
     }
 
     function registerAiGridComponent() {
-        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+        if (!Lampa.Component || !Lampa.Component.add) return;
         function SuiteAiGridComponent() {
-            var scroll = new Lampa.Scroll({ mask: true, over: true });
-            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var pager = createSuitePageScroller();
             var lastFocus = null;
             this.create = function () {
                 this.activity.loader(false);
+                pager.clear();
                 var shelf = window._lampaSuiteActiveAiShelf || { title: 'ИИ-Витрина', items: [] };
-                html.append('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🤖 ' + shelf.title + '</div></div>');
+                pager.setSticky($('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🤖 ' + shelf.title + '</div></div>'));
                 if (!shelf.items.length) {
-                    html.append('<div class="lampa-suite-lib-empty">Витрина пуста</div>');
+                    pager.appendRow($('<div class="lampa-suite-lib-empty">Витрина пуста</div>'));
                 } else {
-                    var grid = $('<div class="lampa-suite-lib-grid"></div>');
-                    shelf.items.forEach(function (it) {
-                        var nm = it.title || it.name || 'Без названия';
-                        var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
-                        var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
-                        var card = $(
-                            '<div class="card selector lampa-suite-lib-card">' +
-                                '<div class="card__view">' +
-                                    (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
-                                    (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
-                                    '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
-                                '</div>' +
-                                '<div class="card__title">' + nm + '</div>' +
-                            '</div>'
-                        );
-                        card.on('hover:enter click', function () { openCardDirectly(it, it.media); });
-                        card.on('hover:focus', function () { lastFocus = this; scroll.update($(this), true); });
-                        grid.append(card);
-                    });
-                    html.append(grid);
+                    var perRow = 6;
+                    for (var rStart = 0; rStart < shelf.items.length; rStart += perRow) {
+                        (function (rowItems) {
+                            var rowEl = $('<div class="lampa-suite-grid-row"></div>');
+                            rowItems.forEach(function (it) {
+                                var nm = it.title || it.name || 'Без названия';
+                                var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
+                                var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
+                                var card = $(
+                                    '<div class="card selector lampa-suite-lib-card">' +
+                                        '<div class="card__view">' +
+                                            (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
+                                            (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
+                                            '<div class="card__type">' + (it.media === 'tv' ? 'TV' : 'Фильм') + '</div>' +
+                                        '</div>' +
+                                        '<div class="card__title">' + nm + '</div>' +
+                                    '</div>'
+                                );
+                                card.on('hover:enter click', function () { openCardDirectly(it, it.media); });
+                                card.on('hover:focus', function () { lastFocus = this; pager.scrollToEl(rowEl); });
+                                rowEl.append(card);
+                            });
+                            pager.appendRow(rowEl);
+                        })(shelf.items.slice(rStart, rStart + perRow));
+                    }
                 }
-                scroll.append(html);
+                pager.refreshBar();
+                setTimeout(function () { pager.refreshBar(); }, 100);
                 return this.render();
             };
             this.start = function () {
                 Lampa.Controller.add('content', {
                     toggle: function () {
-                        Lampa.Controller.collectionSet(scroll.render());
-                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                        Lampa.Controller.collectionSet(pager.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, pager.render());
                     },
                     left: function () { if (Navigator.canmove('left')) Navigator.move('left'); else Lampa.Controller.toggle('menu'); },
                     right: function () { Navigator.move('right'); },
@@ -9175,8 +9279,8 @@
             };
             this.pause = function () {};
             this.stop = function () {};
-            this.render = function () { return scroll.render(); };
-            this.destroy = function () { scroll.destroy(); };
+            this.render = function () { return pager.render(); };
+            this.destroy = function () { pager.destroy(); };
         }
         Lampa.Component.add('lampa_suite_ai_grid', SuiteAiGridComponent);
     }
@@ -9724,14 +9828,15 @@
     }
 
     function registerPulseComponent() {
-        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+        if (!Lampa.Component || !Lampa.Component.add) return;
 
         function SuitePulseComponent(object) {
             var catFilter = object.url || 'all';
-            var scroll = new Lampa.Scroll({ mask: true, over: true });
-            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var pager = createSuitePageScroller();
             var allEntries = [];
             var bannerEl = null;
+            var rowIndEl = null;
+            var totalRowsCount = 0;
             var lastFocus = null;
             var loadingNow = false;
             var selfComp = null;
@@ -9744,9 +9849,12 @@
             }
 
             function renderEntries() {
-                scroll.clear();
-                var topBlock = $('<div class="lampa-suite-top-block"></div>');
-                topBlock.append('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🚀 Новости • Пульс 24ч</div></div>');
+                pager.clear();
+                var topBlock = $('<div></div>');
+                var header = $('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🚀 Новости • Пульс 24ч</div></div>');
+                rowIndEl = $('<div class="lampa-suite-row-ind"></div>');
+                header.append(rowIndEl);
+                topBlock.append(header);
 
                 var tabs = $('<div class="lampa-suite-lib-tabs"></div>');
                 var defs = [
@@ -9761,13 +9869,12 @@
                     t.on('hover:enter click', function () {
                         catFilter = d.id;
                         renderEntries();
-                        if (typeof scroll.reset === 'function') scroll.reset();
-                        Lampa.Controller.collectionSet(scroll.render());
-                        Lampa.Controller.collectionFocus(false, scroll.render());
+                        Lampa.Controller.collectionSet(pager.render());
+                        Lampa.Controller.collectionFocus(false, pager.render());
                     });
                     t.on('hover:focus', function () {
                         lastFocus = this;
-                        scroll.update(topBlock, true);
+                        pager.scrollToTop();
                     });
                     tabs.append(t);
                 });
@@ -9775,7 +9882,7 @@
                 refreshTab.on('hover:enter click', function () { loadPulseData(); });
                 refreshTab.on('hover:focus', function () {
                     lastFocus = this;
-                    scroll.update(topBlock, true);
+                    pager.scrollToTop();
                 });
                 tabs.append(refreshTab);
                 topBlock.append(tabs);
@@ -9788,22 +9895,25 @@
                 if (loadingNow) {
                     bannerEl.text('📡 Собираем свежие тренды из TMDB и AniList...');
                 } else {
-                    bannerEl.text('🚀 Найдено прорывов: ' + shown.length + ' • Наведите на любую карточку, чтобы увидеть полный разбор (почему, где и как в тренде).');
+                    bannerEl.text('🚀 Найдено прорывов: ' + shown.length + ' • Наведите на карточку, чтобы увидеть полный разбор (почему, где и как в тренде).');
                 }
                 topBlock.append(bannerEl);
-                scroll.append(topBlock);
+                pager.setSticky(topBlock);
 
                 if (loadingNow) return;
 
                 if (!shown.length) {
-                    scroll.append($('<div class="lampa-suite-lib-empty">По этой категории сейчас пусто. Нажмите «🔄 Обновить» или выберите «🔥 Все».</div>'));
+                    totalRowsCount = 0;
+                    pager.appendRow($('<div class="lampa-suite-lib-empty">По этой категории сейчас пусто. Нажмите «🔄 Обновить» или выберите «🔥 Все».</div>'));
                     return;
                 }
 
-                // Режем карточки на ряды по 6 штук и каждый ряд добавляем напрямую в Lampa.Scroll!
                 var perRow = 6;
-                for (var rStart = 0; rStart < shown.length; rStart += perRow) {
-                    (function (rowEntries) {
+                totalRowsCount = Math.ceil(shown.length / perRow);
+                rowIndEl.text('Строка 1 / ' + totalRowsCount);
+
+                for (var rStart = 0, rIdx = 0; rStart < shown.length; rStart += perRow, rIdx++) {
+                    (function (rowEntries, rowNum) {
                         var rowEl = $('<div class="lampa-suite-grid-row"></div>');
                         rowEntries.forEach(function (entry) {
                             var it = entry.item;
@@ -9831,7 +9941,8 @@
                             });
                             card.on('hover:focus', function () {
                                 lastFocus = this;
-                                scroll.update(rowEl, true);
+                                pager.scrollToEl(rowEl);
+                                if (rowIndEl) rowIndEl.text('Строка ' + (rowNum + 1) + ' / ' + totalRowsCount);
                                 if (bannerEl) {
                                     var descr = String(it.overview || '').replace(/\s+/g, ' ').trim();
                                     var shortD = descr ? (' — ' + descr.slice(0, 110) + (descr.length > 110 ? '…' : '')) : '';
@@ -9840,10 +9951,11 @@
                             });
                             rowEl.append(card);
                         });
-                        scroll.append(rowEl);
-                    })(shown.slice(rStart, rStart + perRow));
+                        pager.appendRow(rowEl);
+                    })(shown.slice(rStart, rStart + perRow), rIdx);
                 }
-                if (typeof scroll.minus === 'function') scroll.minus();
+                pager.refreshBar();
+                setTimeout(function () { pager.refreshBar(); }, 100);
             }
 
             function loadPulseData() {
@@ -9963,8 +10075,8 @@
                     loadingNow = false;
                     if (selfComp && selfComp.activity && selfComp.activity.loader) selfComp.activity.loader(false);
                     renderEntries();
-                    Lampa.Controller.collectionSet(scroll.render());
-                    Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                    Lampa.Controller.collectionSet(pager.render());
+                    Lampa.Controller.collectionFocus(lastFocus || false, pager.render());
                 }
 
                 fetchTmdb('trending/movie/day', 1, function (r) { movieDay = (r && Array.isArray(r.results)) ? r.results : []; doneOne(); }, doneOne);
@@ -9991,7 +10103,6 @@
 
             this.create = function () {
                 selfComp = this;
-                if (typeof scroll.minus === 'function') scroll.minus();
                 loadPulseData();
                 return this.render();
             };
@@ -9999,8 +10110,8 @@
             this.start = function () {
                 Lampa.Controller.add('content', {
                     toggle: function () {
-                        Lampa.Controller.collectionSet(scroll.render());
-                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                        Lampa.Controller.collectionSet(pager.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, pager.render());
                     },
                     left: function () {
                         if (Navigator.canmove('left')) Navigator.move('left');
@@ -10018,8 +10129,8 @@
             };
             this.pause = function () {};
             this.stop = function () {};
-            this.render = function () { return scroll.render(); };
-            this.destroy = function () { scroll.destroy(); };
+            this.render = function () { return pager.render(); };
+            this.destroy = function () { pager.destroy(); };
         }
 
         Lampa.Component.add('lampa_suite_pulse', SuitePulseComponent);
