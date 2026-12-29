@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.1';
+    var PLUGIN_VERSION = '5.0.2';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -22,6 +22,7 @@
     var STORAGE_AWARDS_CACHE = 'lampa_suite_awards_cache_v1';
     var STORAGE_AI_SHOWCASES = 'lampa_suite_ai_showcases_v1';
     var STORAGE_QUIZ_RECORD = 'lampa_suite_quiz_record_v1';
+    var STORAGE_QUIZ_SEEN = 'lampa_suite_quiz_seen_v1';
     var MAOMAO_WINTER_BG_URL = 'https://wabaka69.github.io/lampa-suite/bg-maomao-winter.jpg';
 
     var ANIME_BG_SHOWS = [
@@ -1313,7 +1314,7 @@
         var act = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
         var comp = act ? (act.component || '') : '';
         var isSearch = (comp === 'search' || (act && String(act.url || '').indexOf('search/') === 0));
-        var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite' || comp === 'lampa_suite_quiz' || comp === 'lampa_suite_ai_grid');
+        var isLibrary = (comp === 'lampa_suite_library' || comp === 'favorite' || comp === 'lampa_suite_quiz' || comp === 'lampa_suite_ai_grid' || comp === 'lampa_suite_pulse');
         if (isLibrary) return;
 
         var activeCardsCount = document.querySelectorAll('.activity--active .card').length;
@@ -2000,6 +2001,9 @@
         css.push('.lampa-suite-lib-grid { display: flex; flex-wrap: wrap; gap: 0.9em; }');
         css.push('.lampa-suite-lib-card { width: 8.4em !important; margin: 0 !important; flex: 0 0 8.4em !important; }');
         css.push('.lampa-suite-lib-empty { padding: 2.2em 1em; text-align: center; color: #e5e7eb; font-size: 1.05em; opacity: 0.85; }');
+        css.push('.lampa-suite-pulse-card { width: 10.6em !important; margin: 0 !important; flex: 0 0 10.6em !important; }');
+        css.push('.lampa-suite-pulse-src { font-size: 0.65em; color: #10b981; margin-top: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }');
+        css.push('.lampa-suite-pulse-why { font-size: 0.69em; line-height: 1.24; color: #f4cb77; margin-top: 0.2em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: 0.94; }');
         css.push('.lampa-suite-status-pill { position: absolute; left: 0.38em; right: 0.38em; bottom: 0.38em; padding: 0.18em 0.42em; border-radius: 7px; font-size: 0.68em; font-weight: 700; text-align: center; z-index: 5; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffffff; border: 1px solid #e5b869; background: rgba(7, 16, 17, 0.92); }');
         css.push('.lampa-suite-status-pill--watched { background: rgba(6, 78, 59, 0.94); border-color: #10b981; }');
         css.push('.lampa-suite-status-pill--watching { background: rgba(153, 27, 27, 0.92); border-color: #e5b869; }');
@@ -3077,159 +3081,206 @@
         );
     }
 
-    // --- СЛЕПОЙ ВЫБОР (BLIND DATE WITH A MOVIE) ---
+    // --- СЛЕПОЙ ВЫБОР (BLIND DATE — БЕСКОНЕЧНЫЙ ПУЛ БЕЗ ПОВТОРОВ) ---
     function openBlindDate() {
-        notify('🙈 Готовим фильм вслепую...');
-        var page = Math.floor(Math.random() * 6) + 1;
+        var sorts = ['popularity.desc', 'vote_count.desc', 'vote_average.desc'];
+        var list = [];
+        var usedPages = {};
 
-        fetchTmdb(
-            'discover/movie?vote_average.gte=7.1&vote_count.gte=500&sort_by=popularity.desc',
-            page,
-            function (data) {
-                var list = filterOutBlacklisted((data && data.results) ? data.results : []).filter(function (m) {
-                    return m.overview && m.overview.length > 30;
-                });
-                if (!list.length) {
-                    notify('Не удалось подобрать фильм, попробуйте снова');
-                    return;
-                }
-
-                function showCandidate(idx) {
-                    var m = list[idx % list.length];
-                    var year = (m.release_date || '').slice(0, 4) || '????';
-                    var rating = m.vote_average ? m.vote_average.toFixed(1) : '?';
-                    var shortDesc = m.overview.length > 160 ? m.overview.slice(0, 157) + '...' : m.overview;
-
-                    Lampa.Select.show({
-                        title: '🙈 Слепой выбор (★ ' + rating + ' • ' + year + ')',
-                        items: [
-                            { title: '📖 Описание (без названия):', subtitle: shortDesc, noop: true },
-                            { title: '🎁 Раскрыть и открыть фильм!', action: 'open' },
-                            { title: '🔄 Показать другой вариант', action: 'next' }
-                        ],
-                        onSelect: function (sel) {
-                            if (sel.action === 'open') {
-                                bumpStat('blind');
-                                notify('🎁 Это оказался: ' + (m.title || m.name));
-                                openCardDirectly(m, 'movie');
-                            } else if (sel.action === 'next') {
-                                showCandidate(idx + 1);
-                            } else {
-                                showCandidate(idx);
-                            }
-                        },
-                        onBack: function () {
-                            Lampa.Controller.toggle('content');
-                        }
-                    });
-                }
-
-                showCandidate(Math.floor(Math.random() * list.length));
-            },
-            function () {
-                notify('Ошибка подключения к TMDB');
+        function loadBatch(cb) {
+            notify('🙈 Подбираем новую пачку фильмов вслепую...');
+            var sort = sorts[Math.floor(Math.random() * sorts.length)];
+            var page = Math.floor(Math.random() * 35) + 1;
+            var key = sort + ':' + page;
+            var guard = 0;
+            while (usedPages[key] && guard < 10) {
+                page = Math.floor(Math.random() * 35) + 1;
+                key = sort + ':' + page;
+                guard++;
             }
-        );
+            usedPages[key] = true;
+            var seenMap = getGameSeenMap();
+            fetchTmdb(
+                'discover/movie?vote_average.gte=6.8&vote_count.gte=250&sort_by=' + sort,
+                page,
+                function (data) {
+                    var raw = filterOutBlacklisted((data && data.results) ? data.results : []).filter(function (m) {
+                        return m && m.id && m.overview && m.overview.length > 30;
+                    });
+                    var fresh = raw.filter(function (m) { return !seenMap[String(m.id)]; });
+                    var picked = fresh.length >= 3 ? fresh : raw;
+                    shuffleArray(picked);
+                    list = picked;
+                    if (!list.length) {
+                        notify('Не удалось подобрать фильм, попробуйте снова');
+                        return;
+                    }
+                    cb(0);
+                },
+                function () {
+                    notify('Ошибка подключения к TMDB');
+                }
+            );
+        }
+
+        function showCandidate(idx) {
+            if (idx >= list.length) {
+                loadBatch(showCandidate);
+                return;
+            }
+            var m = list[idx];
+            markGameSeenId(m.id);
+            var year = (m.release_date || '').slice(0, 4) || '????';
+            var rating = m.vote_average ? m.vote_average.toFixed(1) : '?';
+            var shortDesc = m.overview.length > 160 ? m.overview.slice(0, 157) + '...' : m.overview;
+
+            Lampa.Select.show({
+                title: '🙈 Слепой выбор (★ ' + rating + ' • ' + year + ')',
+                items: [
+                    { title: '📖 Описание (без названия):', subtitle: shortDesc, noop: true },
+                    { title: '🎁 Раскрыть и открыть фильм!', action: 'open' },
+                    { title: '🔄 Показать другой вариант', action: 'next' },
+                    { title: '🚪 Выйти', action: 'exit' }
+                ],
+                onSelect: function (sel) {
+                    if (sel.action === 'open') {
+                        bumpStat('blind');
+                        notify('🎁 Это оказался: ' + (m.title || m.name));
+                        openCardDirectly(m, 'movie');
+                    } else if (sel.action === 'next') {
+                        showCandidate(idx + 1);
+                    } else if (sel.action === 'exit') {
+                        Lampa.Controller.toggle('content');
+                    } else {
+                        showCandidate(idx);
+                    }
+                },
+                onBack: function () {
+                    Lampa.Controller.toggle('content');
+                }
+            });
+        }
+
+        loadBatch(showCandidate);
     }
 
-    // --- ВЫБИРАЕМ ВДВОЁМ (КИНО-ТИНДЕР) ---
+    // --- ВЫБИРАЕМ ВДВОЁМ (КИНО-ТИНДЕР — БЕСКОНЕЧНЫЕ РАУНДЫ БЕЗ ПОВТОРОВ) ---
     function openMovieTinder() {
-        notify('💘 Загружаем раунд из 8 фильмов...');
-        var page = Math.floor(Math.random() * 5) + 1;
+        var sorts = ['popularity.desc', 'vote_count.desc', 'vote_average.desc'];
+        var allLiked = [];
 
-        fetchTmdb(
-            'discover/movie?vote_average.gte=7.0&vote_count.gte=500&sort_by=popularity.desc',
-            page,
-            function (data) {
-                var raw = filterOutBlacklisted((data && data.results) ? data.results : []);
-                if (raw.length < 4) {
-                    notify('Мало фильмов для раунда, попробуйте ещё раз');
-                    return;
-                }
-                // Перемешиваем и берём 8
-                raw.sort(function () { return Math.random() - 0.5; });
-                var deck = raw.slice(0, 8);
-                var liked = [];
+        function startRound() {
+            notify('💘 Загружаем свежие 8 фильмов...');
+            var sort = sorts[Math.floor(Math.random() * sorts.length)];
+            var page = Math.floor(Math.random() * 35) + 1;
+            var seenMap = getGameSeenMap();
 
-                function nextCard(i) {
-                    if (i >= deck.length) {
-                        bumpStat('tinder');
-                        if (!liked.length) {
-                            notify('Вы пропустили все фильмы — попробуйте новый раунд!');
+            fetchTmdb(
+                'discover/movie?vote_average.gte=6.6&vote_count.gte=250&sort_by=' + sort,
+                page,
+                function (data) {
+                    var raw = filterOutBlacklisted((data && data.results) ? data.results : []);
+                    var fresh = raw.filter(function (m) { return m && m.id && !seenMap[String(m.id)]; });
+                    var src = fresh.length >= 8 ? fresh : raw;
+                    if (src.length < 4) {
+                        notify('Мало фильмов для раунда, попробуйте ещё раз');
+                        return;
+                    }
+                    shuffleArray(src);
+                    var deck = src.slice(0, 8);
+                    var liked = [];
+
+                    function nextCard(i) {
+                        if (i >= deck.length) {
+                            bumpStat('tinder');
+                            var items = [
+                                { title: '🔁 Ещё 8 фильмов (продолжить без повторов)', act: 'more' }
+                            ];
+                            var showList = liked.length ? liked : allLiked;
+                            showList.forEach(function (m) {
+                                var yr = (m.release_date || '').slice(0, 4);
+                                items.push({
+                                    title: '❤️ ' + (m.title || m.name) + (yr ? ' (' + yr + ')' : ''),
+                                    subtitle: '★ ' + (m.vote_average ? m.vote_average.toFixed(1) : '?') + ' — ' + (m.overview || '').slice(0, 80),
+                                    movie: m
+                                });
+                            });
+                            Lampa.Select.show({
+                                title: '💘 Совпадений: ' + showList.length,
+                                items: items,
+                                onSelect: function (sel) {
+                                    if (sel.act === 'more') startRound();
+                                    else openCardDirectly(sel.movie, 'movie');
+                                },
+                                onBack: function () {
+                                    Lampa.Controller.toggle('content');
+                                }
+                            });
                             return;
                         }
-                        var resItems = liked.map(function (m) {
-                            var yr = (m.release_date || '').slice(0, 4);
-                            return {
-                                title: '❤️ ' + (m.title || m.name) + (yr ? ' (' + yr + ')' : ''),
-                                subtitle: '★ ' + (m.vote_average ? m.vote_average.toFixed(1) : '?') + ' — ' + (m.overview || '').slice(0, 80),
-                                movie: m
-                            };
-                        });
+
+                        var m = deck[i];
+                        markGameSeenId(m.id);
+                        var yr = (m.release_date || '').slice(0, 4);
+                        var rate = m.vote_average ? m.vote_average.toFixed(1) : '?';
+
                         Lampa.Select.show({
-                            title: '💘 Ваши совпадения (' + liked.length + ')',
-                            items: resItems,
+                            title: '💘 Раунд ' + (i + 1) + '/' + deck.length + ': ' + (m.title || m.name),
+                            items: [
+                                { title: 'ℹ️ ' + (yr || '') + ' • ★ ' + rate, subtitle: (m.overview || 'Без описания').slice(0, 140), noop: true },
+                                { title: '👍 Хочу посмотреть!', act: 'yes' },
+                                { title: '👎 Мимо, следующий', act: 'no' }
+                            ],
                             onSelect: function (sel) {
-                                openCardDirectly(sel.movie, 'movie');
+                                if (sel.act === 'yes') {
+                                    liked.push(m);
+                                    allLiked.push(m);
+                                    nextCard(i + 1);
+                                } else if (sel.act === 'no') {
+                                    nextCard(i + 1);
+                                } else {
+                                    nextCard(i);
+                                }
                             },
                             onBack: function () {
                                 Lampa.Controller.toggle('content');
                             }
                         });
-                        return;
                     }
 
-                    var m = deck[i];
-                    var yr = (m.release_date || '').slice(0, 4);
-                    var rate = m.vote_average ? m.vote_average.toFixed(1) : '?';
-
-                    Lampa.Select.show({
-                        title: '💘 Раунд ' + (i + 1) + '/' + deck.length + ': ' + (m.title || m.name),
-                        items: [
-                            { title: 'ℹ️ ' + (yr || '') + ' • ★ ' + rate, subtitle: (m.overview || 'Без описания').slice(0, 140), noop: true },
-                            { title: '👍 Хочу посмотреть!', act: 'yes' },
-                            { title: '👎 Мимо, следующий', act: 'no' }
-                        ],
-                        onSelect: function (sel) {
-                            if (sel.act === 'yes') {
-                                liked.push(m);
-                                nextCard(i + 1);
-                            } else if (sel.act === 'no') {
-                                nextCard(i + 1);
-                            } else {
-                                nextCard(i);
-                            }
-                        },
-                        onBack: function () {
-                            Lampa.Controller.toggle('content');
-                        }
-                    });
+                    nextCard(0);
+                },
+                function () {
+                    notify('Ошибка подключения к TMDB');
                 }
+            );
+        }
 
-                nextCard(0);
-            },
-            function () {
-                notify('Ошибка подключения к TMDB');
-            }
-        );
+        startRound();
     }
 
-    // --- КИНО-БАТТЛ (ТУРНИР НА ВЫБЫВАНИЕ 8 ФИЛЬМОВ) ---
+    // --- КИНО-БАТТЛ (ТУРНИР НА ВЫБЫВАНИЕ 8 ФИЛЬМОВ БЕЗ ПОВТОРОВ) ---
     function openMovieBattle() {
-        notify('🏆 Формируем турнирную сетку (8 фильмов)...');
-        var page = Math.floor(Math.random() * 5) + 1;
+        notify('🏆 Формируем свежую турнирную сетку (8 фильмов)...');
+        var sorts = ['popularity.desc', 'vote_count.desc', 'vote_average.desc'];
+        var sort = sorts[Math.floor(Math.random() * sorts.length)];
+        var page = Math.floor(Math.random() * 35) + 1;
+        var seenMap = getGameSeenMap();
 
         fetchTmdb(
-            'discover/movie?vote_average.gte=7.2&vote_count.gte=700&sort_by=popularity.desc',
+            'discover/movie?vote_average.gte=6.8&vote_count.gte=300&sort_by=' + sort,
             page,
             function (data) {
                 var raw = filterOutBlacklisted((data && data.results) ? data.results : []);
-                if (raw.length < 8) {
+                var fresh = raw.filter(function (m) { return m && m.id && !seenMap[String(m.id)]; });
+                var src = fresh.length >= 8 ? fresh : raw;
+                if (src.length < 8) {
                     notify('Недостаточно фильмов для турнира');
                     return;
                 }
-                raw.sort(function () { return Math.random() - 0.5; });
-                var currentRound = raw.slice(0, 8);
+                shuffleArray(src);
+                var currentRound = src.slice(0, 8);
+                currentRound.forEach(function (m) { markGameSeenId(m.id); });
                 var nextRound = [];
                 var pairIndex = 0;
 
@@ -9078,19 +9129,118 @@
         });
     }
 
-    // --- 4K-ИГРА «УГАДАЙ ПО 1 КАДРУ» ---
+    // --- УТИЛИТЫ РАНДОМА И АНТИПОВТОРА ДЛЯ ВСЕХ ИГР (ДО 400 ID В ПАМЯТИ) ---
+    function shuffleArray(arr) {
+        if (!Array.isArray(arr)) return arr;
+        for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        return arr;
+    }
+
+    function getGameSeenIds() {
+        var arr = Lampa.Storage.get(STORAGE_QUIZ_SEEN, []);
+        return Array.isArray(arr) ? arr : [];
+    }
+
+    function getGameSeenMap() {
+        var arr = getGameSeenIds();
+        var map = {};
+        for (var i = 0; i < arr.length; i++) {
+            map[String(arr[i])] = true;
+        }
+        return map;
+    }
+
+    function markGameSeenId(id) {
+        if (!id) return;
+        var s = String(id);
+        var arr = getGameSeenIds();
+        if (arr.indexOf(s) !== -1) return;
+        arr.push(s);
+        if (arr.length > 400) arr = arr.slice(arr.length - 400);
+        Lampa.Storage.set(STORAGE_QUIZ_SEEN, arr);
+    }
+
+    function clearGameSeenIds() {
+        Lampa.Storage.set(STORAGE_QUIZ_SEEN, []);
+    }
+
+    function buildQuizBatchEndpoints(mode, usedPages, countPages) {
+        var catalogs = {
+            anime: [
+                { base: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc&vote_count.gte=40', maxPage: 25 },
+                { base: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=vote_count.desc&vote_count.gte=30', maxPage: 25 },
+                { base: 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=vote_average.desc&vote_count.gte=60', maxPage: 20 },
+                { base: 'discover/movie?with_genres=16&with_origin_country=JP&sort_by=popularity.desc&vote_count.gte=40', maxPage: 15 }
+            ],
+            movie: [
+                { base: 'discover/movie?without_genres=16&sort_by=popularity.desc&vote_count.gte=300', maxPage: 45 },
+                { base: 'discover/movie?without_genres=16&sort_by=vote_count.desc&vote_count.gte=300', maxPage: 45 },
+                { base: 'discover/movie?without_genres=16&sort_by=revenue.desc&vote_count.gte=300', maxPage: 35 },
+                { base: 'discover/movie?without_genres=16&sort_by=vote_average.desc&vote_count.gte=500', maxPage: 35 }
+            ],
+            tv: [
+                { base: 'discover/tv?without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=120', maxPage: 30 },
+                { base: 'discover/tv?without_genres=16,10764,10767&sort_by=vote_count.desc&vote_count.gte=120', maxPage: 30 },
+                { base: 'discover/tv?without_genres=16,10764,10767&sort_by=vote_average.desc&vote_count.gte=180', maxPage: 25 }
+            ],
+            dorama: [
+                { base: 'discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=25', maxPage: 20 },
+                { base: 'discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=vote_count.desc&vote_count.gte=20', maxPage: 20 },
+                { base: 'discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=vote_average.desc&vote_count.gte=40', maxPage: 16 }
+            ]
+        };
+
+        var mixPools = ['movie', 'tv', 'anime', 'dorama'];
+        var pickedUrls = [];
+        for (var i = 0; i < countPages; i++) {
+            var poolKey = mode === 'mix' ? mixPools[(Math.floor(Math.random() * mixPools.length) + i) % mixPools.length] : (catalogs[mode] ? mode : 'movie');
+            var list = catalogs[poolKey];
+            var found = '';
+            for (var tries = 0; tries < 18; tries++) {
+                var cat = list[Math.floor(Math.random() * list.length)];
+                var pg = Math.floor(Math.random() * cat.maxPage) + 1;
+                var key = cat.base + '&page=' + pg;
+                if (!usedPages[key]) {
+                    usedPages[key] = true;
+                    found = key;
+                    break;
+                }
+            }
+            if (!found) {
+                var fbCat = list[Math.floor(Math.random() * list.length)];
+                found = fbCat.base + '&page=' + (Math.floor(Math.random() * fbCat.maxPage) + 1);
+            }
+            pickedUrls.push(found);
+        }
+        return pickedUrls;
+    }
+
+    // --- 4K-ИГРА «УГАДАЙ ПО 1 КАДРУ» (БЕСКОНЕЧНАЯ, ТЫСЯЧИ ТАЙТЛОВ, 0 ПОВТОРОВ) ---
     function openFrameQuizMenu() {
         var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
+        var seenCount = getGameSeenIds().length;
         Lampa.Select.show({
-            title: '🎯 Угадай по 1 кадру (Рекорд: ' + rec.bestScore + ' • Комбо x' + rec.bestCombo + ')',
+            title: '🎯 Игра по кадру (Рекорд: ' + rec.bestScore + ' • Комбо x' + rec.bestCombo + ' • Пройдено: ' + seenCount + ')',
             items: [
-                { title: '🎌 Аниме', mode: 'anime' },
-                { title: '🎬 Фильмы', mode: 'movie' },
-                { title: '📺 Сериалы', mode: 'tv' },
-                { title: '🇰🇷 Дорамы', mode: 'dorama' },
-                { title: '🔥 Микс (всё сразу)', mode: 'mix' }
+                { title: '🎌 Аниме (бесконечно)', mode: 'anime' },
+                { title: '🎬 Фильмы (бесконечно)', mode: 'movie' },
+                { title: '📺 Сериалы (бесконечно)', mode: 'tv' },
+                { title: '🇰🇷 Дорамы (бесконечно)', mode: 'dorama' },
+                { title: '🔥 Микс — всё сразу (бесконечно)', mode: 'mix' },
+                { title: '🧹 Сбросить память показанных кадров (' + seenCount + ')', act: 'reset_seen' }
             ],
             onSelect: function (sel) {
+                if (sel.act === 'reset_seen') {
+                    clearGameSeenIds();
+                    notify('🧹 Память показанных кадров очищена — все тайтлы снова в игре!');
+                    openFrameQuizMenu();
+                    return;
+                }
                 Lampa.Activity.push({
                     url: sel.mode,
                     title: 'Угадай по кадру',
@@ -9108,9 +9258,12 @@
             var mode = object.url || 'mix';
             var scroll = new Lampa.Scroll({ mask: true, over: true });
             var html = $('<div class="lampa-suite-quiz-wrap"></div>');
-            var pool = [];
+            var queue = [];
+            var distractorPool = [];
+            var sessionUsedIds = {};
+            var usedPages = {};
+            var fetchingMore = false;
             var round = 0;
-            var totalRounds = 8;
             var score = 0;
             var combo = 0;
             var maxCombo = 0;
@@ -9118,67 +9271,156 @@
             var secsLeft = 15;
             var answered = false;
             var alive = true;
+            var sessionToastShown = false;
 
             function stopTimer() {
                 if (timerId) { clearInterval(timerId); timerId = null; }
             }
 
-            function getQuizEndpoint() {
-                var pg = Math.floor(Math.random() * 4) + 1;
-                if (mode === 'anime') return 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc&vote_count.gte=80&page=' + pg;
-                if (mode === 'movie') return 'discover/movie?without_genres=16&sort_by=popularity.desc&vote_count.gte=800&page=' + pg;
-                if (mode === 'tv') return 'discover/tv?without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=300&page=' + pg;
-                if (mode === 'dorama') return 'discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=popularity.desc&vote_count.gte=60&page=' + pg;
-                return 'trending/all/week?page=' + pg;
+            function saveQuizRecordNow(bumpGame) {
+                var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
+                var changed = false;
+                if (bumpGame) {
+                    rec.gamesPlayed = (rec.gamesPlayed || 0) + 1;
+                    changed = true;
+                }
+                if (score > (rec.bestScore || 0)) {
+                    rec.bestScore = score;
+                    changed = true;
+                }
+                if (maxCombo > (rec.bestCombo || 0)) {
+                    rec.bestCombo = maxCombo;
+                    changed = true;
+                }
+                if (changed) Lampa.Storage.set(STORAGE_QUIZ_RECORD, rec);
+                return rec;
             }
 
-            function finishGame() {
+            function exitWithSummary() {
                 stopTimer();
-                var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
-                rec.gamesPlayed = (rec.gamesPlayed || 0) + 1;
-                if (score > (rec.bestScore || 0)) rec.bestScore = score;
-                if (maxCombo > (rec.bestCombo || 0)) rec.bestCombo = maxCombo;
-                Lampa.Storage.set(STORAGE_QUIZ_RECORD, rec);
-                html.html(
-                    '<div style="text-align:center;padding:2.5em 1em;">' +
-                        '<div style="font-size:2em;font-weight:900;color:#e5b869;">🏆 Игра завершена!</div>' +
-                        '<div style="font-size:1.35em;color:#ffffff;margin-top:0.6em;">Счёт: ' + score + ' • Макс. комбо: x' + maxCombo + '</div>' +
-                        '<div style="font-size:0.98em;color:#10b981;margin-top:0.3em;">Лучший рекорд: ' + rec.bestScore + '</div>' +
-                        '<div class="lampa-suite-quiz-opts" style="margin-top:1.4em;">' +
-                            '<div class="lampa-suite-quiz-opt selector" data-q="again">🔁 Сыграть ещё</div>' +
-                            '<div class="lampa-suite-quiz-opt selector" data-q="exit">← Назад</div>' +
-                        '</div>' +
-                    '</div>'
-                );
-                html.find('[data-q="again"]').on('hover:enter click', function () {
-                    round = 0; score = 0; combo = 0; maxCombo = 0; loadRound();
+                saveQuizRecordNow(round > 0);
+                if (!sessionToastShown && round > 0) {
+                    sessionToastShown = true;
+                    notify('🏆 Сессия завершена: раундов ' + round + ' • счёт ' + score + ' • комбо x' + maxCombo);
+                }
+                Lampa.Activity.backward();
+            }
+
+            function fetchMoreQuizBatch(countPages, onReady) {
+                if (fetchingMore || !alive) {
+                    if (onReady) onReady();
+                    return;
+                }
+                fetchingMore = true;
+                var urls = buildQuizBatchEndpoints(mode, usedPages, countPages);
+                var rawCollected = [];
+                var pending = urls.length;
+
+                function finishBatch() {
+                    pending--;
+                    if (pending > 0) return;
+                    fetchingMore = false;
+                    if (!alive) return;
+
+                    var seenMap = getGameSeenMap();
+                    var strictFresh = [];
+                    var fallbackSession = [];
+                    var batchDedup = {};
+
+                    for (var i = 0; i < rawCollected.length; i++) {
+                        var it = rawCollected[i];
+                        if (!it || !it.id || !it.backdrop_path || !(it.title || it.name)) continue;
+                        var idKey = String(it.id);
+                        if (batchDedup[idKey]) continue;
+                        batchDedup[idKey] = true;
+                        distractorPool.push(it);
+                        if (!sessionUsedIds[idKey]) {
+                            fallbackSession.push(it);
+                            if (!seenMap[idKey]) strictFresh.push(it);
+                        }
+                    }
+
+                    // Если глобальный антиповтор вычерпал всё в этой пачке — используем новые в текущей сессии
+                    var addList = strictFresh.length >= 4 ? strictFresh : fallbackSession;
+                    shuffleArray(addList);
+                    for (var k = 0; k < addList.length; k++) {
+                        queue.push(addList[k]);
+                    }
+                    if (distractorPool.length > 260) {
+                        distractorPool = distractorPool.slice(distractorPool.length - 260);
+                    }
+                    if (onReady) onReady();
+                }
+
+                urls.forEach(function (u) {
+                    fetchTmdb(u, null, function (res) {
+                        if (res && Array.isArray(res.results)) {
+                            rawCollected = rawCollected.concat(res.results);
+                        }
+                        finishBatch();
+                    }, finishBatch);
                 });
-                html.find('[data-q="exit"]').on('hover:enter click', function () { Lampa.Activity.backward(); });
-                Lampa.Controller.collectionSet(scroll.render());
-                Lampa.Controller.collectionFocus(html.find('[data-q="again"]')[0], scroll.render());
             }
 
             function loadRound() {
                 if (!alive) return;
                 stopTimer();
-                if (round >= totalRounds || pool.length < 4) { finishGame(); return; }
+
+                // Бесшовная фоновая подкачка, пока пользователь отвечает
+                if (queue.length < 12 && !fetchingMore) {
+                    fetchMoreQuizBatch(2, null);
+                }
+
+                if (!queue.length) {
+                    thisLoader(true);
+                    fetchMoreQuizBatch(3, function () {
+                        thisLoader(false);
+                        if (!queue.length) {
+                            html.html(
+                                '<div style="text-align:center;padding:2.5em 1em;">' +
+                                    '<div class="lampa-suite-lib-empty">Не удалось подгрузить новые кадры TMDB. Проверьте сеть или сбросьте память кадров.</div>' +
+                                    '<div class="lampa-suite-quiz-opts" style="margin-top:1em;"><div class="lampa-suite-quiz-opt selector" data-q="exit">← Назад</div></div>' +
+                                '</div>'
+                            );
+                            html.find('[data-q="exit"]').on('hover:enter click', exitWithSummary);
+                            Lampa.Controller.collectionSet(scroll.render());
+                            Lampa.Controller.collectionFocus(html.find('[data-q="exit"]')[0], scroll.render());
+                            return;
+                        }
+                        loadRound();
+                    });
+                    return;
+                }
+
+                var correct = queue.shift();
+                sessionUsedIds[String(correct.id)] = true;
+                markGameSeenId(correct.id);
+
                 answered = false;
                 secsLeft = 15;
-                var correct = pool[round];
+                var correctName = String(correct.title || correct.name || '').trim().toLowerCase();
                 var opts = [correct];
+                var usedNames = {};
+                usedNames[correctName] = true;
+                var dp = distractorPool.length >= 4 ? distractorPool : queue;
                 var guard = 0;
-                while (opts.length < 4 && guard < 40) {
+                while (opts.length < 4 && guard < 120) {
                     guard++;
-                    var cand = pool[Math.floor(Math.random() * pool.length)];
-                    if (cand && cand.id !== correct.id && opts.indexOf(cand) === -1) opts.push(cand);
+                    var cand = dp[Math.floor(Math.random() * dp.length)];
+                    if (!cand || cand.id === correct.id) continue;
+                    var cname = String(cand.title || cand.name || '').trim().toLowerCase();
+                    if (!cname || usedNames[cname]) continue;
+                    usedNames[cname] = true;
+                    opts.push(cand);
                 }
-                opts.sort(function () { return Math.random() - 0.5; });
+                shuffleArray(opts);
 
+                var rec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0, bestCombo: 0, gamesPlayed: 0 });
                 var frameUrl = Lampa.TMDB.image('t/p/w1280' + correct.backdrop_path);
                 html.html(
                     '<div class="lampa-suite-quiz-top">' +
-                        '<span>🎯 Раунд ' + (round + 1) + ' / ' + totalRounds + '</span>' +
-                        '<span>Счёт: ' + score + ' • Комбо x' + Math.max(1, combo) + '</span>' +
+                        '<span>🎯 Раунд #' + (round + 1) + ' • ∞</span>' +
+                        '<span>Счёт: ' + score + ' • Комбо x' + Math.max(1, combo) + ' • Рекорд: ' + Math.max(score, rec.bestScore || 0) + '</span>' +
                     '</div>' +
                     '<div class="lampa-suite-quiz-frame"><img src="' + frameUrl + '" alt="" /></div>' +
                     '<div class="lampa-suite-quiz-bar"><div class="lampa-suite-quiz-bar-fill"></div></div>' +
@@ -9191,11 +9433,13 @@
                     if (answered) return;
                     answered = true;
                     stopTimer();
+                    round++;
                     var ok = pickedId === correct.id;
                     if (ok) {
                         combo++;
                         if (combo > maxCombo) maxCombo = combo;
                         score += 100 * combo + secsLeft * 5;
+                        saveQuizRecordNow(false);
                     } else {
                         combo = 0;
                     }
@@ -9204,16 +9448,19 @@
                         if (id === correct.id) $(this).addClass('ok');
                         else if (id === pickedId) $(this).addClass('bad');
                     });
+                    var curRec = Lampa.Storage.get(STORAGE_QUIZ_RECORD, { bestScore: 0 });
                     var nav = $(
                         '<div class="lampa-suite-quiz-opts" style="margin-top:0.75em;">' +
-                            '<div class="lampa-suite-quiz-opt selector" data-a="next">' + (round + 1 < totalRounds ? '▶ Следующий кадр' : '🏆 Результаты') + '</div>' +
+                            '<div class="lampa-suite-quiz-opt selector" data-a="next">▶ Следующий кадр</div>' +
                             '<div class="lampa-suite-quiz-opt selector" data-a="open">🎬 Открыть карточку</div>' +
+                            '<div class="lampa-suite-quiz-opt selector" data-a="exit">🚪 Выйти (Рекорд: ' + (curRec.bestScore || 0) + ')</div>' +
                         '</div>'
                     );
-                    nav.find('[data-a="next"]').on('hover:enter click', function () { round++; loadRound(); });
+                    nav.find('[data-a="next"]').on('hover:enter click', loadRound);
                     nav.find('[data-a="open"]').on('hover:enter click', function () {
                         openCardDirectly(correct, correct.media_type === 'tv' || (correct.name && !correct.title) ? 'tv' : 'movie');
                     });
+                    nav.find('[data-a="exit"]').on('hover:enter click', exitWithSummary);
                     html.append(nav);
                     Lampa.Controller.collectionSet(scroll.render());
                     Lampa.Controller.collectionFocus(nav.find('[data-a="next"]')[0], scroll.render());
@@ -9237,18 +9484,20 @@
                 }, 1000);
             }
 
+            var selfComp = null;
+            function thisLoader(state) {
+                if (selfComp && selfComp.activity && selfComp.activity.loader) {
+                    selfComp.activity.loader(!!state);
+                }
+            }
+
             this.create = function () {
-                var self = this;
-                this.activity.loader(true);
+                selfComp = this;
+                thisLoader(true);
                 scroll.append(html);
-                fetchTmdb(getQuizEndpoint(), null, function (res) {
-                    self.activity.loader(false);
-                    pool = ((res && Array.isArray(res.results)) ? res.results : []).filter(function (x) { return x && x.backdrop_path && (x.title || x.name); });
-                    pool.sort(function () { return Math.random() - 0.5; });
+                fetchMoreQuizBatch(3, function () {
+                    thisLoader(false);
                     loadRound();
-                }, function () {
-                    self.activity.loader(false);
-                    html.html('<div class="lampa-suite-lib-empty">Ошибка загрузки кадров TMDB</div>');
                 });
                 return this.render();
             };
@@ -9259,14 +9508,19 @@
                     right: function () { Navigator.move('right'); },
                     up: function () { Navigator.move('up'); },
                     down: function () { Navigator.move('down'); },
-                    back: function () { stopTimer(); Lampa.Activity.backward(); }
+                    back: exitWithSummary
                 });
                 Lampa.Controller.toggle('content');
             };
             this.pause = function () { stopTimer(); };
             this.stop = function () { stopTimer(); };
             this.render = function () { return scroll.render(); };
-            this.destroy = function () { alive = false; stopTimer(); scroll.destroy(); };
+            this.destroy = function () {
+                alive = false;
+                stopTimer();
+                saveQuizRecordNow(round > 0);
+                scroll.destroy();
+            };
         }
         Lampa.Component.add('lampa_suite_quiz', SuiteQuizComponent);
     }
@@ -9329,57 +9583,299 @@
         });
     }
 
-    // --- 🚀 ПУЛЬС 24Ч — ВЗЛЁТ ДНЯ ---
+    // --- 🚀 НОВОСТИ • ПУЛЬС 24Ч (ОТДЕЛЬНАЯ ВКЛАДКА С ПОДРОБНЫМИ ПОДПИСЯМИ) ---
     function openPulse24hMenu() {
-        notify('🚀 Вычисляем главные прорывы последних 24 часов...');
-        var dayList = [];
-        var weekMap = {};
-        var pending = 2;
-        function finish() {
-            pending--;
-            if (pending > 0) return;
-            var surged = [];
-            for (var i = 0; i < dayList.length; i++) {
-                var it = dayList[i];
-                if (!it || !it.id || isHiddenFromCatalog(it.id)) continue;
-                var wRank = weekMap[it.id];
-                var boost = wRank === undefined ? 99 : (wRank - i);
-                surged.push({ item: it, boost: boost, isNew: wRank === undefined, dayRank: i + 1 });
+        Lampa.Activity.push({
+            url: 'all',
+            title: 'Новости • Пульс 24ч',
+            component: 'lampa_suite_pulse',
+            page: 1
+        });
+    }
+
+    function registerPulseComponent() {
+        if (!Lampa.Component || !Lampa.Component.add || !Lampa.Scroll) return;
+
+        function SuitePulseComponent(object) {
+            var catFilter = object.url || 'all';
+            var scroll = new Lampa.Scroll({ mask: true, over: true });
+            var html = $('<div class="lampa-suite-lib-wrap"></div>');
+            var allEntries = [];
+            var bannerEl = null;
+            var lastFocus = null;
+            var loadingNow = false;
+            var selfComp = null;
+
+            function catLabel(cat) {
+                if (cat === 'movies') return 'Фильм';
+                if (cat === 'anime') return 'Аниме';
+                if (cat === 'dorama') return 'Дорама';
+                return 'Сериал';
             }
-            surged.sort(function (a, b) { return b.boost - a.boost; });
-            var top = surged.slice(0, 14);
-            if (!top.length) {
-                notify('Нет свежих данных трендов');
-                return;
+
+            function renderEntries() {
+                html.empty();
+                html.append('<div class="lampa-suite-lib-header"><div class="lampa-suite-lib-title">🚀 Новости • Пульс 24ч</div></div>');
+
+                var tabs = $('<div class="lampa-suite-lib-tabs"></div>');
+                var defs = [
+                    { id: 'all', label: '🔥 Все' },
+                    { id: 'movies', label: '🎬 Фильмы' },
+                    { id: 'tv', label: '📺 Сериалы' },
+                    { id: 'anime', label: '🎌 Аниме' },
+                    { id: 'dorama', label: '🫰 Дорамы' }
+                ];
+                defs.forEach(function (d) {
+                    var t = $('<div class="lampa-suite-lib-tab selector' + (catFilter === d.id ? ' active' : '') + '">' + d.label + '</div>');
+                    t.on('hover:enter click', function () {
+                        catFilter = d.id;
+                        renderEntries();
+                        Lampa.Controller.collectionSet(scroll.render());
+                        Lampa.Controller.collectionFocus(false, scroll.render());
+                    });
+                    t.on('hover:focus', function () { lastFocus = this; scroll.update($(this), true); });
+                    tabs.append(t);
+                });
+                var refreshTab = $('<div class="lampa-suite-lib-tab selector">🔄 Обновить</div>');
+                refreshTab.on('hover:enter click', function () { loadPulseData(); });
+                tabs.append(refreshTab);
+                html.append(tabs);
+
+                var shown = allEntries.filter(function (e) {
+                    return catFilter === 'all' || e.cat === catFilter;
+                });
+
+                bannerEl = $('<div class="lampa-suite-lib-banner"></div>');
+                if (loadingNow) {
+                    bannerEl.text('📡 Собираем свежие тренды из TMDB и AniList...');
+                } else {
+                    bannerEl.text('🚀 Найдено прорывов: ' + shown.length + ' • Наведите на любую карточку, чтобы увидеть полный разбор (почему, где и как в тренде).');
+                }
+                html.append(bannerEl);
+
+                if (loadingNow) return;
+
+                if (!shown.length) {
+                    html.append('<div class="lampa-suite-lib-empty">По этой категории сейчас пусто. Нажмите «🔄 Обновить» или выберите «🔥 Все».</div>');
+                    return;
+                }
+
+                var grid = $('<div class="lampa-suite-lib-grid"></div>');
+                shown.forEach(function (entry) {
+                    var it = entry.item;
+                    var nm = it.title || it.name || 'Без названия';
+                    var yr = (it.release_date || it.first_air_date || '').slice(0, 4);
+                    var poster = it.poster_path ? Lampa.TMDB.image('t/p/w300' + it.poster_path) : '';
+                    var rate = it.vote_average ? Number(it.vote_average).toFixed(1) : '';
+                    var pillCls = entry.isBreakout ? 'lampa-suite-status-pill lampa-suite-status-pill--season' : 'lampa-suite-status-pill lampa-suite-status-pill--watching';
+
+                    var card = $(
+                        '<div class="card selector lampa-suite-pulse-card">' +
+                            '<div class="card__view">' +
+                                (poster ? '<img class="card__img" src="' + poster + '" alt="" style="width:100%;aspect-ratio:2/3;object-fit:cover;display:block;" />' : '<div style="width:100%;aspect-ratio:2/3;background:#0b1617;"></div>') +
+                                (rate ? '<div class="card__vote">' + rate + '</div>' : '') +
+                                '<div class="card__type">' + catLabel(entry.cat) + '</div>' +
+                                '<div class="' + pillCls + '">' + entry.badge + '</div>' +
+                            '</div>' +
+                            '<div class="card__title">' + nm + (yr ? ' (' + yr + ')' : '') + '</div>' +
+                            '<div class="lampa-suite-pulse-src">' + entry.sourceTag + '</div>' +
+                            '<div class="lampa-suite-pulse-why">' + entry.whyText + '</div>' +
+                        '</div>'
+                    );
+                    card.on('hover:enter click', function () {
+                        openCardDirectly(it, entry.media);
+                    });
+                    card.on('hover:focus', function () {
+                        lastFocus = this;
+                        scroll.update($(this), true);
+                        if (bannerEl) {
+                            var descr = String(it.overview || '').replace(/\s+/g, ' ').trim();
+                            var shortD = descr ? (' — ' + descr.slice(0, 120) + (descr.length > 120 ? '…' : '')) : '';
+                            bannerEl.text(nm + (yr ? ' (' + yr + ')' : '') + ' • ' + entry.sourceTag + ' • ' + entry.whyText + shortD);
+                        }
+                    });
+                    grid.append(card);
+                });
+                html.append(grid);
             }
-            Lampa.Select.show({
-                title: '🚀 Пульс 24ч — Взлёт дня',
-                items: top.map(function (s) {
-                    var badge = s.isNew ? '🚀 НОВИНКА ДНЯ' : (s.boost > 0 ? ('📈 +' + s.boost + ' позиций за 24ч') : ('🔥 Топ #' + s.dayRank));
-                    return {
-                        title: (s.item.title || s.item.name) + ' — ' + badge,
-                        subtitle: '★ ' + (s.item.vote_average ? Number(s.item.vote_average).toFixed(1) : '—'),
-                        item: s.item
-                    };
-                }),
-                onSelect: function (sel) {
-                    var m = sel.item.media_type === 'tv' || (sel.item.name && !sel.item.title) ? 'tv' : 'movie';
-                    openCardDirectly(sel.item, m);
-                },
-                onBack: function () { Lampa.Controller.toggle('content'); }
-            });
+
+            function loadPulseData() {
+                loadingNow = true;
+                if (selfComp && selfComp.activity && selfComp.activity.loader) selfComp.activity.loader(true);
+                renderEntries();
+
+                var movieDay = [];
+                var movieWeekMap = {};
+                var tvDay = [];
+                var tvWeekMap = {};
+                var anilistFresh = [];
+                var doramaPop = [];
+                var pending = 6;
+
+                function doneOne() {
+                    pending--;
+                    if (pending > 0) return;
+
+                    var mapById = {};
+                    function pushOrUpgrade(entry) {
+                        if (!entry || !entry.item || !entry.item.id) return;
+                        var key = entry.media + '_' + String(entry.item.id);
+                        if (!mapById[key] || entry.boostScore > mapById[key].boostScore) {
+                            mapById[key] = entry;
+                        }
+                    }
+
+                    var curYr = getCurrentYear();
+                    function buildRankWhy(dayRank, wRank, yrStr, scopeLabel) {
+                        var isNew = (wRank === undefined);
+                        var diff = isNew ? 0 : (wRank - (dayRank - 1));
+                        var freshNote = (yrStr && parseInt(yrStr, 10) >= curYr) ? (' • Новинка ' + yrStr) : '';
+                        if (isNew) {
+                            return {
+                                isBreakout: true,
+                                boostScore: 100 - dayRank * 0.5,
+                                badge: '🚀 Прорыв #' + dayRank,
+                                sourceTag: scopeLabel + ' • Тренд 24ч (#' + dayRank + ')',
+                                whyText: 'Новый прорыв за сутки (вчера не было в недельном топе)' + freshNote
+                            };
+                        }
+                        if (diff > 0) {
+                            return {
+                                isBreakout: diff >= 5,
+                                boostScore: 60 + diff - dayRank * 0.2,
+                                badge: '📈 +' + diff + ' мест (#' + dayRank + ')',
+                                sourceTag: scopeLabel + ' • Было #' + (wRank + 1) + ' → #' + dayRank,
+                                whyText: 'Взлетел с #' + (wRank + 1) + ' на #' + dayRank + ' за 24 часа' + freshNote
+                            };
+                        }
+                        return {
+                            isBreakout: false,
+                            boostScore: 30 - dayRank * 0.5,
+                            badge: '🔥 Топ #' + dayRank + ' дня',
+                            sourceTag: scopeLabel + ' • Неделя #' + (wRank + 1),
+                            whyText: 'Удерживает лидерство в топе дня по просмотрам в мире' + freshNote
+                        };
+                    }
+
+                    for (var i = 0; i < movieDay.length; i++) {
+                        var mv = movieDay[i];
+                        if (!mv || !mv.id) continue;
+                        var mCat = detectMovieCategory(mv).isAnime ? 'anime' : 'movies';
+                        var mYr = (mv.release_date || '').slice(0, 4);
+                        var mMeta = buildRankWhy(i + 1, movieWeekMap[mv.id], mYr, mCat === 'anime' ? 'TMDB Аниме-фильм' : 'TMDB Фильмы');
+                        pushOrUpgrade({ item: mv, media: 'movie', cat: mCat, isBreakout: mMeta.isBreakout, boostScore: mMeta.boostScore, badge: mMeta.badge, sourceTag: mMeta.sourceTag, whyText: mMeta.whyText });
+                    }
+
+                    for (var j = 0; j < tvDay.length; j++) {
+                        var tv = tvDay[j];
+                        if (!tv || !tv.id) continue;
+                        var tCat = inferLibCategory(tv);
+                        if (tCat === 'movies') tCat = 'tv';
+                        var tLabel = tCat === 'anime' ? 'TMDB Аниме' : (tCat === 'dorama' ? 'TMDB Дорамы' : 'TMDB Сериалы');
+                        var tYr = (tv.first_air_date || '').slice(0, 4);
+                        var tMeta = buildRankWhy(j + 1, tvWeekMap[tv.id], tYr, tLabel);
+                        pushOrUpgrade({ item: tv, media: 'tv', cat: tCat, isBreakout: tMeta.isBreakout, boostScore: tMeta.boostScore, badge: tMeta.badge, sourceTag: tMeta.sourceTag, whyText: tMeta.whyText });
+                    }
+
+                    for (var a = 0; a < anilistFresh.length; a++) {
+                        var al = anilistFresh[a];
+                        if (!al || !al.id) continue;
+                        pushOrUpgrade({
+                            item: al,
+                            media: 'tv',
+                            cat: 'anime',
+                            isBreakout: a < 5,
+                            boostScore: 72 - a * 1.2,
+                            badge: '🎌 AniList #' + (a + 1),
+                            sourceTag: 'AniList • Взлёт онгоингов',
+                            whyText: 'Прямо сейчас в топе онгоингов AniList — выходят новые серии'
+                        });
+                    }
+
+                    for (var d = 0; d < doramaPop.length; d++) {
+                        var dr = doramaPop[d];
+                        if (!dr || !dr.id) continue;
+                        var dYr = (dr.first_air_date || '').slice(0, 4);
+                        pushOrUpgrade({
+                            item: dr,
+                            media: 'tv',
+                            cat: 'dorama',
+                            isBreakout: d < 4,
+                            boostScore: 52 - d * 1.1,
+                            badge: '🫰 Топ дорам #' + (d + 1),
+                            sourceTag: 'TMDB • Популярно в Азии (KR/JP/CN)',
+                            whyText: 'В числе самых обсуждаемых азиатских дорам сейчас' + (dYr ? ' • ' + dYr : '')
+                        });
+                    }
+
+                    var rawArr = Object.keys(mapById).map(function (k) { return mapById[k]; });
+                    var filtered = rawArr.filter(function (e) { return !isHiddenFromCatalog(e.item.id); });
+                    allEntries = filtered.length >= 6 ? filtered : rawArr;
+                    allEntries.sort(function (x, y) { return y.boostScore - x.boostScore; });
+
+                    loadingNow = false;
+                    if (selfComp && selfComp.activity && selfComp.activity.loader) selfComp.activity.loader(false);
+                    renderEntries();
+                    Lampa.Controller.collectionSet(scroll.render());
+                    Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                }
+
+                fetchTmdb('trending/movie/day', 1, function (r) { movieDay = (r && Array.isArray(r.results)) ? r.results : []; doneOne(); }, doneOne);
+                fetchTmdb('trending/movie/week', 1, function (r) {
+                    var arr = (r && Array.isArray(r.results)) ? r.results : [];
+                    for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].id) movieWeekMap[arr[i].id] = i;
+                    doneOne();
+                }, doneOne);
+                fetchTmdb('trending/tv/day', 1, function (r) { tvDay = (r && Array.isArray(r.results)) ? r.results : []; doneOne(); }, doneOne);
+                fetchTmdb('trending/tv/week', 1, function (r) {
+                    var arr = (r && Array.isArray(r.results)) ? r.results : [];
+                    for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].id) tvWeekMap[arr[i].id] = i;
+                    doneOne();
+                }, doneOne);
+                fetchAniListAnimeRow('ongoing_fresh', 'discover/tv?with_genres=16&with_origin_country=JP&sort_by=popularity.desc', function (r) {
+                    anilistFresh = Array.isArray(r) ? r.slice(0, 14) : [];
+                    doneOne();
+                });
+                fetchTmdb('discover/tv?with_origin_country=KR|JP|CN&without_genres=16,10764,10767&sort_by=popularity.desc', 1, function (r) {
+                    doramaPop = (r && Array.isArray(r.results)) ? r.results.slice(0, 14) : [];
+                    doneOne();
+                }, doneOne);
+            }
+
+            this.create = function () {
+                selfComp = this;
+                scroll.append(html);
+                loadPulseData();
+                return this.render();
+            };
+
+            this.start = function () {
+                Lampa.Controller.add('content', {
+                    toggle: function () {
+                        Lampa.Controller.collectionSet(scroll.render());
+                        Lampa.Controller.collectionFocus(lastFocus || false, scroll.render());
+                    },
+                    left: function () {
+                        if (Navigator.canmove('left')) Navigator.move('left');
+                        else Lampa.Controller.toggle('menu');
+                    },
+                    right: function () { Navigator.move('right'); },
+                    up: function () {
+                        if (Navigator.canmove('up')) Navigator.move('up');
+                        else Lampa.Controller.toggle('head');
+                    },
+                    down: function () { Navigator.move('down'); },
+                    back: function () { Lampa.Activity.backward(); }
+                });
+                Lampa.Controller.toggle('content');
+            };
+            this.pause = function () {};
+            this.stop = function () {};
+            this.render = function () { return scroll.render(); };
+            this.destroy = function () { scroll.destroy(); };
         }
-        fetchTmdb('trending/all/day', 1, function (r) {
-            dayList = (r && Array.isArray(r.results)) ? r.results : [];
-            finish();
-        }, finish);
-        fetchTmdb('trending/all/week', 1, function (r) {
-            var arr = (r && Array.isArray(r.results)) ? r.results : [];
-            for (var i = 0; i < arr.length; i++) {
-                if (arr[i] && arr[i].id) weekMap[arr[i].id] = i;
-            }
-            finish();
-        }, finish);
+
+        Lampa.Component.add('lampa_suite_pulse', SuitePulseComponent);
     }
 
     function startPlugin() {
@@ -9395,6 +9891,7 @@
         registerLibraryComponent();
         registerAiGridComponent();
         registerQuizComponent();
+        registerPulseComponent();
         addSettings();
         applyStyles();
         initAnimeBackgroundEngine();
