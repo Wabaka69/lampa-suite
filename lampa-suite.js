@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.8';
+    var PLUGIN_VERSION = '5.0.9';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -634,7 +634,7 @@
             Lampa.Storage.set('lampa_suite_migrated_v42', true);
         }
         if (getSetting('suite_clean_home_rows')) {
-            Lampa.Storage.set('shots_in_main', false);
+            syncHomeContentRowsStorage();
         }
     }
 
@@ -642,6 +642,66 @@
         if (Lampa.Noty && Lampa.Noty.show) {
             Lampa.Noty.show(text);
         }
+    }
+
+    // Реальная проверка открытого модального окна/селекта (в Lampa элемент .selectbox всегда есть в DOM)
+    function isOverlayModalOpen() {
+        try {
+            if (window.Lampa && Lampa.Select && typeof Lampa.Select.opened === 'function' && Lampa.Select.opened()) return true;
+            if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.opened === 'function' && Lampa.Modal.opened()) return true;
+        } catch (e) {}
+        return !!($('body').hasClass('selectbox--open') || $('.modal:visible').length || $('.keyboard:visible, .simple-keyboard:visible').length);
+    }
+
+    function syncHomeContentRowsStorage() {
+        var cleanHome = !!getSetting('suite_clean_home_rows');
+        Lampa.Storage.set('shots_in_main', !cleanHome);
+        Lampa.Storage.set('content_rows_shots_main', !cleanHome);
+        Lampa.Storage.set('content_rows_continue_watch', !cleanHome);
+    }
+
+    function isBlockedHomeContentRow(rowName, rowTitle) {
+        var cleanHome = !!getSetting('suite_clean_home_rows');
+        var hideMods = !!getSetting('suite_hide_mods_tv_home');
+        var idStr = String(rowName || '') + ' ' + String(rowTitle || '');
+        if (cleanHome && (rowName === 'shots_main' || rowName === 'continue_watch' || /shots|шотс|continue_watch|продолжить просмотр/i.test(idStr))) return true;
+        if (hideMods && /mods.?s\s*tv|mods_tv|\biptv\b/i.test(idStr)) return true;
+        return false;
+    }
+
+    // Блокировка Shots, «Продолжить просмотр» и MODS TV на уровне Lampa.ContentRows (до отрисовки Главной)
+    function initHomeContentRowsGuard() {
+        syncHomeContentRowsStorage();
+        try {
+            if (!window.Lampa || !Lampa.ContentRows) return;
+            if (typeof Lampa.ContentRows.add === 'function' && !Lampa.ContentRows._suiteCrAddWrapped) {
+                var origAdd = Lampa.ContentRows.add;
+                Lampa.ContentRows._suiteCrAddWrapped = true;
+                Lampa.ContentRows.add = function (row) {
+                    if (row && (!row.screen || row.screen === 'main' || (Array.isArray(row.screen) && row.screen.indexOf('main') !== -1))) {
+                        if (isBlockedHomeContentRow(row.name, row.title)) return;
+                    }
+                    return origAdd.apply(this, arguments);
+                };
+            }
+            if (typeof Lampa.ContentRows.call === 'function' && !Lampa.ContentRows._suiteCrCallWrapped) {
+                var origCall = Lampa.ContentRows.call;
+                Lampa.ContentRows._suiteCrCallWrapped = true;
+                Lampa.ContentRows.call = function (screen, params, calls) {
+                    if (screen === 'main') syncHomeContentRowsStorage();
+                    var res = origCall.apply(this, arguments);
+                    if (screen === 'main' && Array.isArray(calls)) {
+                        for (var i = calls.length - 1; i >= 0; i--) {
+                            var item = calls[i];
+                            if (item && isBlockedHomeContentRow(item.row_name, item.row_title)) {
+                                calls.splice(i, 1);
+                            }
+                        }
+                    }
+                    return res;
+                };
+            }
+        } catch (eCr) {}
     }
 
     function isNightTime() {
@@ -1355,7 +1415,7 @@
                 var t = String(titleText || '');
                 if (hideMods && /MODS.?s\s*TV|MODS\s*TV|IPTV/i.test(t)) return true;
                 if (cleanHome) {
-                    if (/^\s*Shots\b|Шотс/i.test(t) || (rowEl && rowEl.find('.shots-card, [class*="shots"]').length)) return true;
+                    if (/^\s*Shots\b|Шотс/i.test(t) || (rowEl && rowEl.find('use[href="#sprite-shots"], use[xlink\\:href="#sprite-shots"], .shots-card, [class*="shots"]').length)) return true;
                     if (/Продолжить просмотр/i.test(t)) return true;
                 }
                 return false;
@@ -1428,9 +1488,12 @@
         if (comp === 'main') {
             expandVisibleLineCards(mainComp);
 
-            var modalOpen = $('.modal').length || $('.selectbox').length || $('.menu.menu--open').length;
-            if (!modalOpen && (removedTopRow || removedAnyRow || needRefocus || !$('.activity--active .card.focus:visible').length)) {
-                var shouldResetTop = removedTopRow || removedAnyRow || !$('.activity--active .card.focus:visible').length;
+            var modalOpen = isOverlayModalOpen() || $('.menu.menu--open').length || $('body').hasClass('settings--open');
+            var scrollBody = $('.activity--active .scroll__body').first();
+            var trStr = scrollBody.length ? String(scrollBody.css('transform') || '') : '';
+            var topShifted = !!(mainComp && (mainComp.active || 0) === 0 && trStr && trStr !== 'none' && !/matrix\(1,\s*0,\s*0,\s*1,\s*0,\s*0\)/.test(trStr) && !/translate3d\(0px,\s*0px,\s*0px\)/.test(trStr));
+            if (!modalOpen && (removedTopRow || removedAnyRow || needRefocus || topShifted || !$('.activity--active .card.focus:visible').length)) {
+                var shouldResetTop = removedTopRow || topShifted || ((removedAnyRow || !$('.activity--active .card.focus:visible').length) && (!mainComp || (mainComp.active || 0) <= 1));
                 if (shouldResetTop && mainComp) {
                     mainComp.active = 0;
                     if (mainComp.scroll) {
@@ -6033,9 +6096,9 @@
             param: { name: 'suite_clean_home_rows', type: 'trigger', default: DEFAULTS.suite_clean_home_rows },
             field: { name: 'Убрать Shots и «Продолжить» с Главной', description: 'Убирает сломанную ленту Shots и дубль Продолжить (остаётся в «Смотрю»)' },
             onChange: function () {
-                Lampa.Storage.set('shots_in_main', !getSetting('suite_clean_home_rows'));
+                syncHomeContentRowsStorage();
                 applyStyles();
-                applyDomCatalogFilters();
+                applyDomCatalogFilters(true);
             }
         });
 
@@ -8502,12 +8565,13 @@
         var suppressFavoriteUntil = 0;
 
         function detectColorButton(code, keyName) {
+            var c = Number(code) || 0;
             var k = String(keyName || '');
             var ke = window.KeyEvent || null;
-            if (code === 403 || code === 183 || code === 112 || (ke && code === ke.VK_RED) || k === 'Red' || k === 'ColorF0Red' || k === 'F1') return 'red';
-            if (code === 404 || code === 184 || code === 113 || (ke && code === ke.VK_GREEN) || k === 'Green' || k === 'ColorF1Green' || k === 'F2') return 'green';
-            if (code === 405 || code === 185 || code === 114 || (ke && code === ke.VK_YELLOW) || k === 'Yellow' || k === 'ColorF2Yellow' || k === 'F3') return 'yellow';
-            if (code === 406 || code === 186 || code === 115 || (ke && code === ke.VK_BLUE) || k === 'Blue' || k === 'ColorF3Blue' || k === 'F4') return 'blue';
+            if (c === 403 || c === 183 || c === 112 || (ke && c === Number(ke.VK_RED)) || k === 'Red' || k === 'ColorF0Red' || k === 'F1') return 'red';
+            if (c === 404 || c === 184 || c === 113 || (ke && c === Number(ke.VK_GREEN)) || k === 'Green' || k === 'ColorF1Green' || k === 'F2') return 'green';
+            if (c === 405 || c === 185 || c === 114 || (ke && c === Number(ke.VK_YELLOW)) || k === 'Yellow' || k === 'ColorF2Yellow' || k === 'F3') return 'yellow';
+            if (c === 406 || c === 186 || c === 115 || (ke && c === Number(ke.VK_BLUE)) || k === 'Blue' || k === 'ColorF3Blue' || k === 'F4') return 'blue';
             return '';
         }
 
@@ -8516,10 +8580,19 @@
             suppressFavoriteUntil = now + 500;
             if (now - lastColorActionTs < 350) return;
             lastColorActionTs = now;
-            if (color === 'red') openModsTvIptv();
-            else if (color === 'green') openLibraryScreen('watching');
-            else if (color === 'yellow') openAiSearchHub();
-            else if (color === 'blue') openQuickHub();
+            if ($('body').hasClass('settings--open') && (color === 'red' || color === 'green')) {
+                try {
+                    if (Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'settings') {
+                        Lampa.Controller.back();
+                    }
+                } catch (eS) {}
+            }
+            try {
+                if (color === 'red') openModsTvIptv();
+                else if (color === 'green') openLibraryScreen('watching');
+                else if (color === 'yellow') openAiSearchHub();
+                else if (color === 'blue') openQuickHub();
+            } catch (eAct) {}
         }
 
         // Уровень 0: отключаем встроенный remote_favorites.js (403=book, 404=like, 405=wath, 406=history) + повторно на 1.5с/4с
@@ -8534,7 +8607,7 @@
                 var suiteColorHandler = function (e) {
                     var code = (e && (e.code || e.keyCode)) || 0;
                     var color = detectColorButton(code, '');
-                    var modalOpen = !!($('.modal').length || $('.selectbox').length);
+                    var modalOpen = isOverlayModalOpen();
                     if (color && getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen) {
                         suppressFavoriteUntil = Date.now() + 500;
                         triggerColorButtonAction(color);
@@ -8556,7 +8629,7 @@
                         notify('🔧 Keypad: code=' + code);
                     }
                     var color = detectColorButton(code, '');
-                    var modalOpen = !!($('.modal').length || $('.selectbox').length);
+                    var modalOpen = isOverlayModalOpen();
                     if (color && getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen && (eventName === 'keydown' || eventName === 'keyup')) {
                         suppressFavoriteUntil = Date.now() + 500;
                         if (eventName === 'keydown') triggerColorButtonAction(color);
@@ -8590,7 +8663,7 @@
                 notify('🔧 Пульт: keyCode=' + code + ', key=' + keyName);
             }
 
-            var modalOpen = !!($('.modal').length || $('.selectbox').length);
+            var modalOpen = isOverlayModalOpen();
 
             // Перемотка по цифрам 0–9 в плеере (как на YouTube)
             if (e.type === 'keydown' && playerActiveFlag && !modalOpen) {
@@ -10247,9 +10320,7 @@
         if (getSetting('suite_force_tmdb') && Lampa.Storage.get('source', 'tmdb') !== 'tmdb') {
             Lampa.Storage.set('source', 'tmdb');
         }
-        if (getSetting('suite_clean_home_rows')) {
-            Lampa.Storage.set('shots_in_main', false);
-        }
+        initHomeContentRowsGuard();
         absorbKeyFromScriptUrl();
         registerSectionComponent();
         registerLibraryComponent();
@@ -10268,6 +10339,12 @@
         initUiSounds();
         syncMenuAndHeader();
         runBootIntro();
+
+        // Первичная очистка Главной сразу после старта (даже если main уже успел открыться или включён Турбо-режим)
+        setTimeout(function () { applyDomCatalogFilters(true); }, 250);
+        setTimeout(function () { applyDomCatalogFilters(true); }, 900);
+        setTimeout(function () { applyDomCatalogFilters(true); }, 2000);
+        setTimeout(function () { applyDomCatalogFilters(false); }, 3800);
 
         // Фильтрация отмеченных фильмов + авто-очистка памяти VIDAA RAM Boost каждые 6 переходов
         var activityTransitionCount = 0;
