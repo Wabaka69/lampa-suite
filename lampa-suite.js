@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.4';
+    var PLUGIN_VERSION = '5.0.5';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -63,6 +63,7 @@
         suite_season_fx: 'auto',
         suite_boot_intro: true,
         suite_ram_boost: true,
+        suite_turbo_mode: false,
         suite_hero_banner: true,
         suite_custom_bg_url: '',
         suite_home_tiles: false,
@@ -2004,6 +2005,17 @@
         css.push('.lampa-suite-quiz-opt.ok { background: #065f46 !important; border-color: #10b981 !important; color: #ffffff !important; }');
         css.push('.lampa-suite-quiz-opt.bad { background: #7f1d1d !important; border-color: #dc2626 !important; color: #ffffff !important; }');
 
+        // Кнопка Турбо-режима VIDAA в шапке + лёгкий Турбо-CSS (визуал, цвета, скругления и обои НЕ трогает!)
+        css.push('.head__action.lampa-suite-turbo-btn.active { background: #065f46 !important; border-color: #e5b869 !important; color: #f4cb77 !important; }');
+        if (getSetting('suite_turbo_mode')) {
+            css.push('body.lampa-suite-turbo *, body.lampa-suite-turbo *::before, body.lampa-suite-turbo *::after { transition: none !important; animation-duration: 0.001ms !important; }');
+            css.push('body.lampa-suite-turbo .card.focus .card__view, body.lampa-suite-turbo .card.hover .card__view { transform: none !important; box-shadow: none !important; }');
+            css.push('body.lampa-suite-turbo .card__title, body.lampa-suite-turbo .items-line__title, body.lampa-suite-turbo .head__time { text-shadow: none !important; }');
+            css.push('body.lampa-suite-turbo .menu, body.lampa-suite-turbo .menu__item.focus { box-shadow: none !important; }');
+            css.push('body.lampa-suite-turbo #lampa-suite-snow, body.lampa-suite-turbo #lampa-suite-bg-bokeh { display: none !important; }');
+            css.push('body.lampa-suite-turbo .lampa-suite-page-track, body.lampa-suite-turbo .lampa-suite-scrollbar-thumb { transition: none !important; }');
+        }
+
         // Чистая шапка: оставляем ТОЛЬКО ИИ, Quick Hub, Поиск, Настройки и часы (убираем 🔔, 👤, 🔄, 🌙 и др.)
         if (getSetting('suite_clean_header')) {
             css.push('.head__actions > .head__action:not(.lampa-suite-head-btn):not(.open--search):not(.open--settings), .head__actions .lampa-suite-sleep-btn { display: none !important; }');
@@ -2616,7 +2628,8 @@
         applyBgVignette();
 
         var pack = getSetting('suite_bg_pack') || 'all_winter';
-        var snowOn = resolveSeasonFx() !== 'off' && !getSetting('suite_reduce_motion') && pack !== 'off';
+        var turboOn = !!getSetting('suite_turbo_mode');
+        var snowOn = !turboOn && resolveSeasonFx() !== 'off' && !getSetting('suite_reduce_motion') && pack !== 'off';
         rebuildSeasonParticles();
         if (bgSnowEl) bgSnowEl.style.display = snowOn ? 'block' : 'none';
         if (bgBokehEl) bgBokehEl.style.display = snowOn ? 'block' : 'none';
@@ -2647,9 +2660,9 @@
 
         var sec = parseInt(getSetting('suite_bg_interval'), 10);
         if (isNaN(sec)) sec = 45;
-        if (sec > 0) {
+        if (sec > 0 && !turboOn) {
             bgRotateTimer = setInterval(function () {
-                if (document.body.classList.contains('lampa-suite-bg-paused')) return;
+                if (getSetting('suite_turbo_mode') || document.body.classList.contains('lampa-suite-bg-paused')) return;
                 if (bgPlaylist.length > 1) {
                     rotateAnimeBackgroundNow(false);
                 }
@@ -2678,6 +2691,27 @@
         }
     }
 
+    function updateTurboIconState() {
+        var on = !!getSetting('suite_turbo_mode');
+        if (document.body) {
+            document.body.classList.toggle('lampa-suite-turbo', on);
+        }
+        $('.lampa-suite-turbo-btn').toggleClass('active', on);
+    }
+
+    function toggleTurboMode() {
+        var next = !getSetting('suite_turbo_mode');
+        Lampa.Storage.set('suite_turbo_mode', next);
+        applyStyles();
+        updateTurboIconState();
+        if (next) {
+            runVidaaRamBoost(false);
+            notify('🚀 Турбо-режим ВКЛ — быстрый отклик, стоп частиц и фоновых запросов, RAM очищен');
+        } else {
+            notify('✨ Турбо-режим ВЫКЛ — стандартные эффекты возвращены');
+        }
+    }
+
     function applyStyles() {
         var existing = document.getElementById(STYLE_ID);
         if (!existing) {
@@ -2687,6 +2721,7 @@
             document.head.appendChild(existing);
         }
         existing.textContent = buildCss();
+        updateTurboIconState();
         applySkinBranding();
         applyDimmer();
         applyFpsCounter();
@@ -4569,6 +4604,7 @@
                 { title: '📰 Еженедельный ИИ-Дайджест', subtitle: 'Свежие премьеры недели + разбор «что смотреть»', act: 'digest' },
                 { title: '🤖 ИИ-Витрина одной фразой', subtitle: 'Создать и сохранить личную полку из 12 тайтлов', act: 'ai_showcase' },
                 { title: '🧹 Очистка памяти ТВ (RAM Boost)', subtitle: 'Выгрузить скрытые экраны и подрезать кэш', act: 'ram_boost' },
+                { title: getSetting('suite_turbo_mode') ? '🚀 Турбо-режим VIDAA: ВКЛ (нажмите, чтобы выкл)' : '🚀 Турбо-режим VIDAA: ВЫКЛ (ускорить без смены вида)', subtitle: 'Убирает анимации, частицы, фоновые запросы и чистит RAM', act: 'turbo' },
                 { title: '📡 Тест сети и скорости (мс / Мбит/с)', subtitle: 'Пинг TMDB / AniList / Gemini / GitHub', act: 'speedtest' },
                 { title: '🔎 Быстрый поиск (чипы + история TMDB)', subtitle: 'Найти фильм без долгого набора', act: 'quick_search' },
                 { title: '🖼️ Сменить обои (7 аниме + мои)', subtitle: 'Мгновенно переключить на следующий кадр', act: 'bg_next' },
@@ -4596,6 +4632,7 @@
                 else if (sel.act === 'digest') openWeeklyAiDigest();
                 else if (sel.act === 'ai_showcase') openSavedAiShowcases();
                 else if (sel.act === 'ram_boost') runVidaaRamBoost(true);
+                else if (sel.act === 'turbo') toggleTurboMode();
                 else if (sel.act === 'speedtest') openNetworkSpeedTest();
                 else if (sel.act === 'quick_search') openQuickSearchChips();
                 else if (sel.act === 'bg_next') rotateAnimeBackgroundNow(true);
@@ -5696,12 +5733,24 @@
             );
             aiHeadBtn.on('hover:enter', openAiSearchHub);
 
+            var turboHeadBtn = $(
+                '<div class="head__action selector lampa-suite-head-btn lampa-suite-turbo-btn" title="Турбо-режим VIDAA (Вкл/Выкл)">' +
+                    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M12 14l4-4"></path>' +
+                        '<path d="M3.34 19a10 10 0 1 1 17.32 0"></path>' +
+                    '</svg>' +
+                '</div>'
+            );
+            turboHeadBtn.on('hover:enter click', toggleTurboMode);
+
             if (!getSetting('suite_clean_header')) {
                 headActions.prepend(sleepBtn);
             }
             headActions.prepend(hubBtn);
+            headActions.prepend(turboHeadBtn);
             headActions.prepend(aiHeadBtn);
             updateSleepIconState();
+            updateTurboIconState();
         }
     }
 
@@ -6468,6 +6517,17 @@
 
         Lampa.SettingsApi.addParam({
             component: SUB_MODULES,
+            param: { name: 'suite_turbo_mode', type: 'trigger', default: DEFAULTS.suite_turbo_mode },
+            field: { name: '🚀 Турбо-режим VIDAA (кнопка в шапке)', description: 'Убирает анимации, частицы, тени, ротацию обоев и фоновые запросы без смены дизайна' },
+            onChange: function () {
+                applyStyles();
+                updateTurboIconState();
+                if (getSetting('suite_turbo_mode')) runVidaaRamBoost(false);
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_MODULES,
             param: { name: 'suite_mod_ui', type: 'trigger', default: DEFAULTS.suite_mod_ui },
             field: { name: 'Модуль: Интерфейс и Оболочки', description: 'Вкл/Выкл все стили интерфейса' },
             onChange: applyStyles
@@ -6766,7 +6826,7 @@
     }
 
     function scanCardsForOngoingBadges() {
-        if (playerActiveFlag || !getSetting('suite_ongoing_badges')) return;
+        if (playerActiveFlag || getSetting('suite_turbo_mode') || !getSetting('suite_ongoing_badges')) return;
         var cards = document.querySelectorAll('.activity--active .card:not(.lampa-suite-more-card):not([data-suite-ep-checked])');
         for (var i = 0; i < cards.length; i++) {
             var el = cards[i];
@@ -6814,7 +6874,7 @@
             if (playerActiveFlag) return;
             if (!getSetting('suite_rating_traffic') && !getSetting('suite_ongoing_badges')) return;
             if (ratingTimer) clearTimeout(ratingTimer);
-            ratingTimer = setTimeout(function () { colorizeAllRatings(false); }, 450);
+            ratingTimer = setTimeout(function () { colorizeAllRatings(false); }, getSetting('suite_turbo_mode') ? 900 : 450);
         });
         obs.observe(target, { childList: true, subtree: true });
         setTimeout(function () { colorizeAllRatings(true); }, 1000);
@@ -8570,7 +8630,7 @@
     }
 
     function runBootIntro() {
-        if (!getSetting('suite_boot_intro') || getSetting('suite_reduce_motion')) return;
+        if (!getSetting('suite_boot_intro') || getSetting('suite_reduce_motion') || getSetting('suite_turbo_mode')) return;
         if (document.getElementById('lampa-suite-boot')) return;
         var hr = new Date().getHours();
         var greet = hr < 6 ? 'Доброй ночи' : (hr < 12 ? 'Доброе утро' : (hr < 18 ? 'Добрый день' : 'Добрый вечер'));
@@ -8655,7 +8715,7 @@
     var ambilightCache = {};
 
     function applyCardAmbilight(movie, render) {
-        if (!getSetting('suite_card_ambilight') || !movie || !movie.id || !movie.poster_path || !render || !render.length) return;
+        if (getSetting('suite_turbo_mode') || !getSetting('suite_card_ambilight') || !movie || !movie.id || !movie.poster_path || !render || !render.length) return;
         function applyHex(rgb) {
             if (!rgb) return;
             render[0].style.setProperty('--suite-card-accent', rgb);
@@ -10179,13 +10239,16 @@
                         setTimeout(function () { applyDomCatalogFilters(false); }, 3200);
                     }
                     activityTransitionCount++;
-                    if (getSetting('suite_ram_boost') && activityTransitionCount % 6 === 0) {
+                    var boostStep = getSetting('suite_turbo_mode') ? 3 : 6;
+                    if (getSetting('suite_ram_boost') && activityTransitionCount % boostStep === 0) {
                         setTimeout(function () { runVidaaRamBoost(false); }, 900);
                     }
                 }
             });
         }
-        setInterval(function () { applyDomCatalogFilters(false); }, 5000);
+        setInterval(function () {
+            if (!getSetting('suite_turbo_mode')) applyDomCatalogFilters(false);
+        }, 5000);
 
         // Авто-возврат из «Просмотрено» в «Смотрю», если вышел новый сезон
         setTimeout(checkWatchedNewSeasons, 8000);
