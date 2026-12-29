@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.7';
+    var PLUGIN_VERSION = '5.0.8';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -6449,7 +6449,8 @@
         Lampa.SettingsApi.addParam({
             component: SUB_MODULES,
             param: { name: 'suite_color_keys', type: 'trigger', default: DEFAULTS.suite_color_keys },
-            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ТВ МОДС • Зелёная: Смотрю • Жёлтая: ИИ-Поиск • Синяя: Quick Hub' }
+            field: { name: '🔴🟢🟡🔵 Цветные кнопки пульта Hisense', description: 'Красная: ТВ МОДС • Зелёная: Смотрю • Жёлтая: ИИ-Поиск • Синяя: Quick Hub' },
+            onChange: syncLampaRemoteFavoritesHook
         });
 
         Lampa.SettingsApi.addParam({
@@ -8452,6 +8453,50 @@
         }
     }
 
+    var removedColorListeners = [];
+
+    // Хирургическое отключение/восстановление встроенного src/services/remote_favorites.js в Lampa.Keypad.listener
+    function syncLampaRemoteFavoritesHook() {
+        try {
+            if (!window.Lampa || !Lampa.Keypad || !Lampa.Keypad.listener || !Lampa.Keypad.listener._listeners) return;
+            var list = Lampa.Keypad.listener._listeners.keydown;
+            if (!list || !list.length) {
+                if (!getSetting('suite_color_keys') && removedColorListeners.length && typeof Lampa.Keypad.listener.follow === 'function') {
+                    for (var r0 = 0; r0 < removedColorListeners.length; r0++) {
+                        Lampa.Keypad.listener.follow('keydown', removedColorListeners[r0]);
+                    }
+                    removedColorListeners = [];
+                }
+                return;
+            }
+
+            if (getSetting('suite_color_keys')) {
+                var rfRegex = /\b403\b|\b406\b|'wath'|"wath"|historyActivity|color_keys/;
+                for (var i = list.length - 1; i >= 0; i--) {
+                    var fn = list[i];
+                    if (typeof fn !== 'function' || fn._isSuiteColor) continue;
+                    var src = '';
+                    try { src = Function.prototype.toString.call(fn); } catch (eStr) {}
+                    if (src && rfRegex.test(src)) {
+                        removedColorListeners.push(fn);
+                        if (typeof Lampa.Keypad.listener.remove === 'function') {
+                            Lampa.Keypad.listener.remove('keydown', fn);
+                        }
+                        var stillIdx = list.indexOf(fn);
+                        if (stillIdx !== -1) list.splice(stillIdx, 1);
+                    }
+                }
+            } else if (removedColorListeners.length && typeof Lampa.Keypad.listener.follow === 'function') {
+                for (var r = 0; r < removedColorListeners.length; r++) {
+                    if (list.indexOf(removedColorListeners[r]) === -1) {
+                        Lampa.Keypad.listener.follow('keydown', removedColorListeners[r]);
+                    }
+                }
+                removedColorListeners = [];
+            }
+        } catch (eRf) {}
+    }
+
     function initUiSounds() {
         var lastColorActionTs = 0;
         var suppressFavoriteUntil = 0;
@@ -8477,6 +8522,29 @@
             else if (color === 'blue') openQuickHub();
         }
 
+        // Уровень 0: отключаем встроенный remote_favorites.js (403=book, 404=like, 405=wath, 406=history) + повторно на 1.5с/4с
+        syncLampaRemoteFavoritesHook();
+        setTimeout(syncLampaRemoteFavoritesHook, 1500);
+        setTimeout(syncLampaRemoteFavoritesHook, 4000);
+
+        // Прямая подписка на Lampa.Keypad.listener (резерв, если обёртка send не сработает)
+        try {
+            if (Lampa.Keypad && Lampa.Keypad.listener && typeof Lampa.Keypad.listener.follow === 'function' && !Lampa.Keypad.listener._suiteColorSub) {
+                Lampa.Keypad.listener._suiteColorSub = true;
+                var suiteColorHandler = function (e) {
+                    var code = (e && (e.code || e.keyCode)) || 0;
+                    var color = detectColorButton(code, '');
+                    var modalOpen = !!($('.modal').length || $('.selectbox').length);
+                    if (color && getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen) {
+                        suppressFavoriteUntil = Date.now() + 500;
+                        triggerColorButtonAction(color);
+                    }
+                };
+                suiteColorHandler._isSuiteColor = true;
+                Lampa.Keypad.listener.follow('keydown', suiteColorHandler);
+            }
+        } catch (eKpSub) {}
+
         // Уровень 1: перехват Lampa.Keypad.listener.send до того, как событие получат Lampa / MODS's
         try {
             if (Lampa.Keypad && Lampa.Keypad.listener && typeof Lampa.Keypad.listener.send === 'function' && !Lampa.Keypad.listener._suiteWrapped) {
@@ -8499,13 +8567,13 @@
             }
         } catch (eKp) {}
 
-        // Уровень 3: блокировка паразитного перехода в «Избранное / Просмотры» (favorite) в течение 500 мс после нажатия цветной кнопки
+        // Уровень 3: блокировка паразитного перехода в «Избранное / Просмотры / Закладки» (favorite/bookmarks) в течение 500 мс после нажатия цветной кнопки
         try {
             if (Lampa.Activity && typeof Lampa.Activity.push === 'function' && !Lampa.Activity._suiteColorGuarded) {
                 var origPush = Lampa.Activity.push;
                 Lampa.Activity._suiteColorGuarded = true;
                 Lampa.Activity.push = function (obj) {
-                    if (Date.now() < suppressFavoriteUntil && obj && obj.component === 'favorite') {
+                    if (Date.now() < suppressFavoriteUntil && obj && (obj.component === 'favorite' || obj.component === 'bookmarks')) {
                         return;
                     }
                     return origPush.apply(this, arguments);
