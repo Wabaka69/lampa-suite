@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.5';
+    var PLUGIN_VERSION = '5.0.6';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -111,7 +111,8 @@
         suite_player_num_seek: true,
         suite_audio_mode: 'night',
         suite_video_picture: 'hdr',
-        suite_auto_picture: true,
+        suite_video_force_comp: true,
+        suite_auto_picture: false,
         suite_auto_status: true,
         suite_anti_stall: true,
         suite_menu_ambient: false,
@@ -133,6 +134,43 @@
         purple: '#a855f7',
         cyan: '#06b6d4',
         white: '#ffffff'
+    };
+
+    // Единая таблица пресетов видеокартинки (Слой А: GPU-фильтр, Слой Б: гарантированный оптический OSD-оверлей)
+    var VIDEO_PICTURE_PRESETS = {
+        off: { css: 'none', overlayBg: '' },
+        hdr: {
+            css: 'contrast(1.22) saturate(1.38) brightness(1.06)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(255,248,235,0.04) 46%, rgba(0,0,0,0.30) 100%)'
+        },
+        hdr_vivid: {
+            css: 'contrast(1.32) saturate(1.52) brightness(1.08)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(255,255,255,0.06) 40%, rgba(0,0,0,0.44) 100%)'
+        },
+        upscale_cinema: {
+            css: 'url(#lampa-suite-sharpen-mild) contrast(1.20) saturate(1.30) brightness(1.05)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.26) 100%)'
+        },
+        upscale_anime: {
+            css: 'url(#lampa-suite-sharpen-anime) saturate(1.48) contrast(1.16) brightness(1.03)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(120,185,255,0.06) 52%, rgba(8,14,32,0.26) 100%)'
+        },
+        anime: {
+            css: 'saturate(1.52) contrast(1.18) brightness(1.05)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(255,220,245,0.05) 50%, rgba(10,12,28,0.24) 100%)'
+        },
+        shadows: {
+            css: 'brightness(1.30) contrast(0.92)',
+            overlayBg: 'linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 100%)'
+        },
+        warm: {
+            css: 'sepia(0.24) saturate(1.20) brightness(0.98)',
+            overlayBg: 'radial-gradient(ellipse at center, rgba(255,150,35,0.14) 45%, rgba(60,24,0,0.34) 100%)'
+        },
+        night: {
+            css: 'brightness(0.74) contrast(1.06)',
+            overlayBg: 'linear-gradient(180deg, rgba(16,9,2,0.42) 0%, rgba(12,6,2,0.46) 100%)'
+        }
     };
 
     function getTodayIso() {
@@ -1915,24 +1953,15 @@
             css.push(buildPlayerSkinCss(playerSkin));
         }
 
-        // Пресеты картинки прямо на <video> (включая усиленный HDR+ Boost)
-        var vidPic = getSetting('suite_video_picture');
-        if (vidPic === 'hdr') {
-            css.push('video, .player-video video, .player-video__video { filter: contrast(1.16) saturate(1.28) brightness(1.05) !important; -webkit-filter: contrast(1.16) saturate(1.28) brightness(1.05) !important; }');
-        } else if (vidPic === 'hdr_vivid') {
-            css.push('video, .player-video video, .player-video__video { filter: contrast(1.24) saturate(1.38) brightness(1.07) !important; -webkit-filter: contrast(1.24) saturate(1.38) brightness(1.07) !important; }');
-        } else if (vidPic === 'upscale_cinema') {
-            css.push('video, .player-video video, .player-video__video { filter: url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04) !important; -webkit-filter: url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04) !important; }');
-        } else if (vidPic === 'upscale_anime') {
-            css.push('video, .player-video video, .player-video__video { filter: url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10) !important; -webkit-filter: url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10) !important; }');
-        } else if (vidPic === 'anime') {
-            css.push('video, .player-video video, .player-video__video { filter: saturate(1.30) contrast(1.10) !important; -webkit-filter: saturate(1.30) contrast(1.10) !important; }');
-        } else if (vidPic === 'shadows') {
-            css.push('video, .player-video video, .player-video__video { filter: brightness(1.22) contrast(0.95) !important; -webkit-filter: brightness(1.22) contrast(0.95) !important; }');
-        } else if (vidPic === 'warm') {
-            css.push('video, .player-video video, .player-video__video { filter: sepia(0.16) saturate(1.12) brightness(0.97) !important; -webkit-filter: sepia(0.16) saturate(1.12) brightness(0.97) !important; }');
-        } else if (vidPic === 'night') {
-            css.push('video, .player-video video, .player-video__video { filter: brightness(0.82) contrast(1.04) !important; -webkit-filter: brightness(0.82) contrast(1.04) !important; }');
+        // Двухслойные пресеты картинки (GPU Compositor + оптический OSD-слой поверх Hardware Video Overlay)
+        var vidPic = getSetting('suite_video_picture') || 'off';
+        var forceComp = !!getSetting('suite_video_force_comp');
+        var picCfg = VIDEO_PICTURE_PRESETS[vidPic] || VIDEO_PICTURE_PRESETS.off;
+        css.push('#lampa-suite-video-fx { position: fixed; inset: 0; pointer-events: none !important; z-index: 4 !important; display: none; }');
+        css.push('.player-panel, .player-info { z-index: 25 !important; }');
+        if (vidPic !== 'off' && forceComp && picCfg.css && picCfg.css !== 'none') {
+            css.push('.player-video, .player-video__video { filter: ' + picCfg.css + ' !important; -webkit-filter: ' + picCfg.css + ' !important; transform: translate3d(0,0,0) !important; isolation: isolate !important; }');
+            css.push('video, .player-video video, .player-video__video video { opacity: 0.999 !important; transform: translateZ(0) !important; will-change: filter, opacity !important; }');
         }
 
         // Полностью скрываем нативный снег Lampa (оставляем только наш поверх всех карточек!)
@@ -6224,7 +6253,14 @@
                 },
                 default: DEFAULTS.suite_video_picture
             },
-            field: { name: '🎨 Пресет картинки на видео', description: 'Цветокоррекция и HDR+ прямо поверх видео в плеере' },
+            field: { name: '🎨 Пресет картинки на видео', description: 'Двухслойный движок: GPU-композитор + оптический OSD-слой' },
+            onChange: function () { applyStyles(); applyInlineVideoPicture(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: SUB_PLAYER,
+            param: { name: 'suite_video_force_comp', type: 'trigger', default: DEFAULTS.suite_video_force_comp },
+            field: { name: '🔧 Глубокий рендер фильтров (GPU)', description: 'Выводит видео из аппаратного оверлея, чтобы работали HDR+/контраст/цвет. Выключите, если тяжёлый 4K подёргивается' },
             onChange: function () { applyStyles(); applyInlineVideoPicture(); }
         });
 
@@ -7050,30 +7086,65 @@
         document.body.appendChild(svg);
     }
 
+    var videoFxOverlayEl = null;
+
+    function ensureVideoFxOverlay() {
+        if (!videoFxOverlayEl) {
+            videoFxOverlayEl = document.getElementById('lampa-suite-video-fx');
+        }
+        if (!videoFxOverlayEl) {
+            videoFxOverlayEl = document.createElement('div');
+            videoFxOverlayEl.id = 'lampa-suite-video-fx';
+            document.body.appendChild(videoFxOverlayEl);
+        }
+        return videoFxOverlayEl;
+    }
+
     function applyInlineVideoPicture() {
-        var vidPic = getSetting('suite_video_picture');
+        var vidPic = getSetting('suite_video_picture') || 'off';
+        var forceComp = !!getSetting('suite_video_force_comp');
         if (vidPic === 'upscale_cinema' || vidPic === 'upscale_anime') {
             ensureVideoSharpenSvg();
         }
-        var f = 'none';
-        if (vidPic === 'hdr') f = 'contrast(1.16) saturate(1.28) brightness(1.05)';
-        else if (vidPic === 'hdr_vivid') f = 'contrast(1.24) saturate(1.38) brightness(1.07)';
-        else if (vidPic === 'upscale_cinema') f = 'url(#lampa-suite-sharpen-mild) contrast(1.14) saturate(1.22) brightness(1.04)';
-        else if (vidPic === 'upscale_anime') f = 'url(#lampa-suite-sharpen-anime) saturate(1.28) contrast(1.10)';
-        else if (vidPic === 'anime') f = 'saturate(1.30) contrast(1.10)';
-        else if (vidPic === 'shadows') f = 'brightness(1.22) contrast(0.95)';
-        else if (vidPic === 'warm') f = 'sepia(0.16) saturate(1.12) brightness(0.97)';
-        else if (vidPic === 'night') f = 'brightness(0.82) contrast(1.04)';
+        var cfg = VIDEO_PICTURE_PRESETS[vidPic] || VIDEO_PICTURE_PRESETS.off;
+        var activeFilter = (vidPic !== 'off' && forceComp && cfg.css) ? cfg.css : 'none';
 
+        // Слой А: обёртка .player-video + вывод <video> в GPU-композитор (opacity: 0.999)
+        var wraps = document.querySelectorAll('.player-video, .player-video__video');
+        for (var w = 0; w < wraps.length; w++) {
+            wraps[w].style.filter = activeFilter;
+            wraps[w].style.webkitFilter = activeFilter;
+            wraps[w].style.transform = activeFilter !== 'none' ? 'translate3d(0,0,0)' : '';
+        }
         var vids = document.querySelectorAll('video');
         for (var i = 0; i < vids.length; i++) {
-            vids[i].style.filter = f;
-            vids[i].style.webkitFilter = f;
+            if (activeFilter !== 'none') {
+                vids[i].style.opacity = '0.999';
+                vids[i].style.transform = 'translateZ(0)';
+                vids[i].style.filter = '';
+                vids[i].style.webkitFilter = '';
+            } else {
+                vids[i].style.opacity = '1';
+                vids[i].style.transform = '';
+                vids[i].style.filter = 'none';
+                vids[i].style.webkitFilter = 'none';
+            }
+        }
+
+        // Слой Б: гарантированный оптический OSD-оверлей (работает даже поверх Hardware Video Overlay!)
+        var fxEl = ensureVideoFxOverlay();
+        if (playerActiveFlag && vidPic !== 'off' && cfg.overlayBg) {
+            fxEl.style.background = cfg.overlayBg;
+            fxEl.style.display = 'block';
+        } else {
+            fxEl.style.display = 'none';
+            fxEl.style.background = 'none';
         }
     }
 
     function openPlayerPictureMenu() {
         var cur = getSetting('suite_video_picture');
+        var forceComp = !!getSetting('suite_video_force_comp');
         Lampa.Select.show({
             title: '🎨 Пресет картинки (Видео / HDR+ / 4K Upscale)',
             items: [
@@ -7085,9 +7156,19 @@
                 { title: (cur === 'anime' ? '✅ ' : '') + '🌸 Аниме Vivid (сочные цвета)', val: 'anime' },
                 { title: (cur === 'shadows' ? '✅ ' : '') + '🔦 Вытянуть тени (для тёмных сцен)', val: 'shadows' },
                 { title: (cur === 'warm' ? '✅ ' : '') + '🎬 Тёплый кинотеатр', val: 'warm' },
-                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (мягкая яркость)', val: 'night' }
+                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (мягкая яркость)', val: 'night' },
+                { title: '🔧 Глубокий рендер фильтров (GPU): ' + (forceComp ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Выключите, если на тяжёлом 4K есть подёргивания (останется оптический слой)', val: '__toggle_comp__' }
             ],
             onSelect: function (sel) {
+                if (sel.val === '__toggle_comp__') {
+                    var nextComp = !getSetting('suite_video_force_comp');
+                    Lampa.Storage.set('suite_video_force_comp', nextComp);
+                    applyStyles();
+                    applyInlineVideoPicture();
+                    notify('🔧 Глубокий рендер фильтров (GPU): ' + (nextComp ? 'ВКЛ' : 'ВЫКЛ'));
+                    if (playerActiveFlag) Lampa.Controller.toggle('player');
+                    return;
+                }
                 manualPicOverride = true;
                 Lampa.Storage.set('suite_video_picture', sel.val);
                 applyStyles();
@@ -7273,7 +7354,6 @@
             autoWatchingDone = false;
             reachedWatchedPct = false;
             postCreditNotified = false;
-            manualPicOverride = false;
             currentPlayData = playData || null;
             epRecordedThisPlay = false;
             hadNextEpInPlay = hasNextEpisodeNow();
@@ -7284,9 +7364,10 @@
             if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
+            applyInlineVideoPicture();
             resetPlayerHudAutoHide();
 
-            // Авто-пресет картинки по типу контента и времени суток
+            // Авто-пресет картинки (только если включён пользователем и он не выбирал вручную)
             if (getSetting('suite_auto_picture') && !manualPicOverride) {
                 var hr = new Date().getHours();
                 var autoPic = 'hdr';
@@ -7295,6 +7376,7 @@
                 Lampa.Storage.set('suite_video_picture', autoPic);
                 applyStyles();
                 applyInlineVideoPicture();
+                notify('🎨 Авто-пресет картинки: ' + autoPic);
             }
 
             setTimeout(cleanPlayerTechBadges, 400);
@@ -7446,6 +7528,7 @@
             if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
+            if (videoFxOverlayEl) { videoFxOverlayEl.style.display = 'none'; videoFxOverlayEl.style.background = 'none'; }
 
             if (getSetting('suite_auto_status') && reachedWatchedPct && lastOpenedMovie && lastOpenedMovie.id) {
                 var finishedMovie = lastOpenedMovie;
