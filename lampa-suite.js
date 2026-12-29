@@ -2,7 +2,7 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '5.0.6';
+    var PLUGIN_VERSION = '5.0.7';
     var STYLE_ID = 'lampa-suite-styles';
     var DIMMER_ID = 'lampa-suite-dimmer';
     var FPS_ID = 'lampa-suite-fps';
@@ -107,11 +107,9 @@
         suite_player_clean_badges: true,
         suite_player_pause_dim: true,
         suite_player_autohide: true,
-        suite_pause_xray: true,
         suite_player_num_seek: true,
         suite_audio_mode: 'night',
-        suite_video_picture: 'hdr',
-        suite_video_force_comp: true,
+        suite_video_picture: 'off',
         suite_auto_picture: false,
         suite_auto_status: true,
         suite_anti_stall: true,
@@ -136,42 +134,24 @@
         white: '#ffffff'
     };
 
-    // Единая таблица пресетов видеокартинки (Слой А: GPU-фильтр, Слой Б: гарантированный оптический OSD-оверлей)
+    // Честные оптические OSD-фильтры поверх видео (работают 100% на Hisense VIDAA, без неработающего CSS filter на <video>)
     var VIDEO_PICTURE_PRESETS = {
-        off: { css: 'none', overlayBg: '' },
-        hdr: {
-            css: 'contrast(1.22) saturate(1.38) brightness(1.06)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(255,248,235,0.04) 46%, rgba(0,0,0,0.30) 100%)'
-        },
-        hdr_vivid: {
-            css: 'contrast(1.32) saturate(1.52) brightness(1.08)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(255,255,255,0.06) 40%, rgba(0,0,0,0.44) 100%)'
-        },
-        upscale_cinema: {
-            css: 'url(#lampa-suite-sharpen-mild) contrast(1.20) saturate(1.30) brightness(1.05)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.26) 100%)'
-        },
-        upscale_anime: {
-            css: 'url(#lampa-suite-sharpen-anime) saturate(1.48) contrast(1.16) brightness(1.03)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(120,185,255,0.06) 52%, rgba(8,14,32,0.26) 100%)'
-        },
-        anime: {
-            css: 'saturate(1.52) contrast(1.18) brightness(1.05)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(255,220,245,0.05) 50%, rgba(10,12,28,0.24) 100%)'
-        },
-        shadows: {
-            css: 'brightness(1.30) contrast(0.92)',
-            overlayBg: 'linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.09) 100%)'
-        },
-        warm: {
-            css: 'sepia(0.24) saturate(1.20) brightness(0.98)',
-            overlayBg: 'radial-gradient(ellipse at center, rgba(255,150,35,0.14) 45%, rgba(60,24,0,0.34) 100%)'
-        },
-        night: {
-            css: 'brightness(0.74) contrast(1.06)',
-            overlayBg: 'linear-gradient(180deg, rgba(16,9,2,0.42) 0%, rgba(12,6,2,0.46) 100%)'
-        }
+        off: { overlayBg: '' },
+        night: { overlayBg: 'linear-gradient(180deg, rgba(10,6,2,0.38) 0%, rgba(10,6,2,0.40) 100%)' },
+        night_deep: { overlayBg: 'linear-gradient(180deg, rgba(18,9,2,0.56) 0%, rgba(14,7,2,0.58) 100%)' },
+        warm: { overlayBg: 'radial-gradient(ellipse at center, rgba(255,148,30,0.16) 44%, rgba(52,20,0,0.42) 100%)' },
+        cinema_vignette: { overlayBg: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 42%, rgba(0,0,0,0.56) 100%)' },
+        cool: { overlayBg: 'radial-gradient(ellipse at center, rgba(40,120,255,0.13) 48%, rgba(6,16,42,0.34) 100%)' },
+        shadows: { overlayBg: 'linear-gradient(180deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.11) 100%)' }
     };
+
+    function normalizeVideoPictureKey(key) {
+        if (VIDEO_PICTURE_PRESETS.hasOwnProperty(key)) return key;
+        if (key === 'hdr' || key === 'hdr_vivid' || key === 'upscale_cinema' || key === 'upscale_anime' || key === 'anime') {
+            return 'cinema_vignette';
+        }
+        return 'off';
+    }
 
     function getTodayIso() {
         var d = new Date();
@@ -1953,16 +1933,9 @@
             css.push(buildPlayerSkinCss(playerSkin));
         }
 
-        // Двухслойные пресеты картинки (GPU Compositor + оптический OSD-слой поверх Hardware Video Overlay)
-        var vidPic = getSetting('suite_video_picture') || 'off';
-        var forceComp = !!getSetting('suite_video_force_comp');
-        var picCfg = VIDEO_PICTURE_PRESETS[vidPic] || VIDEO_PICTURE_PRESETS.off;
+        // Честный оптический OSD-оверлей поверх видео (100% аппаратный декодер 4K, ноль нагрузки на WebView)
         css.push('#lampa-suite-video-fx { position: fixed; inset: 0; pointer-events: none !important; z-index: 4 !important; display: none; }');
         css.push('.player-panel, .player-info { z-index: 25 !important; }');
-        if (vidPic !== 'off' && forceComp && picCfg.css && picCfg.css !== 'none') {
-            css.push('.player-video, .player-video__video { filter: ' + picCfg.css + ' !important; -webkit-filter: ' + picCfg.css + ' !important; transform: translate3d(0,0,0) !important; isolation: isolate !important; }');
-            css.push('video, .player-video video, .player-video__video video { opacity: 0.999 !important; transform: translateZ(0) !important; will-change: filter, opacity !important; }');
-        }
 
         // Полностью скрываем нативный снег Lampa (оставляем только наш поверх всех карточек!)
         css.push('.snow, .snowfall, .snowflakes, .winter-snow, .new-year-snow, canvas.snow, #snow, body > canvas { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }');
@@ -1999,9 +1972,6 @@
 
         css.push('.lampa-suite-ambilight .full-start__button { border-color: var(--suite-card-accent, rgba(229,184,105,0.45)) !important; }');
         css.push('.lampa-suite-ambilight .full-start-new__poster img, .lampa-suite-ambilight .full-start__poster img { border: 2px solid var(--suite-card-accent, #e5b869) !important; }');
-
-        css.push('#lampa-suite-xray-btn { position: fixed; top: 1.4em; right: 1.6em; z-index: 9995; display: none; padding: 0.5em 1.05em; border-radius: 999px; background: rgba(7, 16, 17, 0.94); border: 1.5px solid #e5b869; color: #f4cb77; font-size: 0.92em; font-weight: 800; cursor: pointer; }');
-        css.push('#lampa-suite-xray-btn.focus, #lampa-suite-xray-btn:hover { background: linear-gradient(135deg, #dc2626, #991b1b); color: #ffffff; }');
 
         css.push('.lampa-suite-roadmap { display: flex; flex-wrap: wrap; gap: 0.35em; align-items: center; margin-top: 0.42em; }');
         css.push('.lampa-suite-rm-pill { font-size: 0.72em; font-weight: 700; padding: 0.14em 0.5em; border-radius: 6px; background: rgba(7, 16, 17, 0.90); border: 1px solid rgba(229, 184, 105, 0.36); color: #e5e7eb; }');
@@ -6241,26 +6211,17 @@
                 name: 'suite_video_picture',
                 type: 'select',
                 values: {
-                    hdr: '🌟 HDR+ Boost (контраст и сочность)',
-                    hdr_vivid: '💎 HDR+ Кино Макс (усиленный)',
-                    upscale_cinema: '⚡ Кино 4K Резкость + HDR+ (SVG Sharpen)',
-                    upscale_anime: '⚡ Аниме 4K Контур + Vivid (SVG Sharpen)',
-                    off: 'Стандартная картинка',
-                    anime: '🌸 Аниме Vivid (сочные цвета)',
-                    shadows: '🔦 Вытянуть тени (для тёмных сцен)',
-                    warm: '🎬 Тёплый кинотеатр',
-                    night: '🌙 Ночной комфорт (мягкая яркость)'
+                    off: 'Стандартная картинка (без фильтра)',
+                    night: '🌙 Ночной комфорт (затемнение -38%)',
+                    night_deep: '🌑 Глубокая ночь (-56% + тепло)',
+                    warm: '🎬 Тёплый кинотеатр (янтарный + виньетка)',
+                    cinema_vignette: '🎥 IMAX Виньетка (чёрные края)',
+                    cool: '❄️ Холодный сапфир (убирает желтизну)',
+                    shadows: '🔦 Мягкая подсветка тёмных сцен'
                 },
                 default: DEFAULTS.suite_video_picture
             },
-            field: { name: '🎨 Пресет картинки на видео', description: 'Двухслойный движок: GPU-композитор + оптический OSD-слой' },
-            onChange: function () { applyStyles(); applyInlineVideoPicture(); }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: SUB_PLAYER,
-            param: { name: 'suite_video_force_comp', type: 'trigger', default: DEFAULTS.suite_video_force_comp },
-            field: { name: '🔧 Глубокий рендер фильтров (GPU)', description: 'Выводит видео из аппаратного оверлея, чтобы работали HDR+/контраст/цвет. Выключите, если тяжёлый 4K подёргивается' },
+            field: { name: '🎨 Оптический фильтр плеера', description: 'Реально работает поверх видео на VIDAA; контраст/резкость/HDR — в меню ТВ Hisense' },
             onChange: function () { applyStyles(); applyInlineVideoPicture(); }
         });
 
@@ -6295,12 +6256,6 @@
             component: SUB_PLAYER,
             param: { name: 'suite_player_autohide', type: 'trigger', default: DEFAULTS.suite_player_autohide },
             field: { name: 'Автоскрытие панели через 5 сек', description: 'Полностью скрывает панель плеера при бездействии' }
-        });
-
-        Lampa.SettingsApi.addParam({
-            component: SUB_PLAYER,
-            param: { name: 'suite_pause_xray', type: 'trigger', default: DEFAULTS.suite_pause_xray },
-            field: { name: '🎬 X-Ray на паузе (Кто в кадре)', description: 'Через 1.5 сек паузы показывает кнопку со списком актёров' }
         });
 
         Lampa.SettingsApi.addParam({
@@ -6925,8 +6880,6 @@
     var playerActiveFlag = false;
     var manualPicOverride = false;
     var lastHudPingTs = 0;
-    var xrayBtnEl = null;
-    var xrayPauseTimer = null;
     var streamStartTs = 0;
     var streamTtfbMs = 0;
     var streamStallCount = 0;
@@ -7063,29 +7016,6 @@
     var videoFilterWatchId = null;
     var videoFilterWatchTicks = 0;
 
-    function ensureVideoSharpenSvg() {
-        if (document.getElementById('lampa-suite-svg-filters')) return;
-        var svgNs = 'http://www.w3.org/2000/svg';
-        var svg = document.createElementNS(svgNs, 'svg');
-        svg.setAttribute('id', 'lampa-suite-svg-filters');
-        svg.setAttribute('width', '0');
-        svg.setAttribute('height', '0');
-        svg.style.position = 'absolute';
-        svg.style.width = '0';
-        svg.style.height = '0';
-        svg.style.pointerEvents = 'none';
-        svg.innerHTML =
-            '<defs>' +
-                '<filter id="lampa-suite-sharpen-mild">' +
-                    '<feConvolveMatrix order="3" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0" preserveAlpha="true" />' +
-                '</filter>' +
-                '<filter id="lampa-suite-sharpen-anime">' +
-                    '<feConvolveMatrix order="3" kernelMatrix="0 -0.55 0 -0.55 3.2 -0.55 0 -0.55 0" preserveAlpha="true" />' +
-                '</filter>' +
-            '</defs>';
-        document.body.appendChild(svg);
-    }
-
     var videoFxOverlayEl = null;
 
     function ensureVideoFxOverlay() {
@@ -7101,37 +7031,25 @@
     }
 
     function applyInlineVideoPicture() {
-        var vidPic = getSetting('suite_video_picture') || 'off';
-        var forceComp = !!getSetting('suite_video_force_comp');
-        if (vidPic === 'upscale_cinema' || vidPic === 'upscale_anime') {
-            ensureVideoSharpenSvg();
-        }
+        var vidPic = normalizeVideoPictureKey(getSetting('suite_video_picture') || 'off');
         var cfg = VIDEO_PICTURE_PRESETS[vidPic] || VIDEO_PICTURE_PRESETS.off;
-        var activeFilter = (vidPic !== 'off' && forceComp && cfg.css) ? cfg.css : 'none';
 
-        // Слой А: обёртка .player-video + вывод <video> в GPU-композитор (opacity: 0.999)
+        // Гарантированно сбрасываем неработающие CSS-фильтры с <video> и обёртки (100% аппаратный декодер 4K)
         var wraps = document.querySelectorAll('.player-video, .player-video__video');
         for (var w = 0; w < wraps.length; w++) {
-            wraps[w].style.filter = activeFilter;
-            wraps[w].style.webkitFilter = activeFilter;
-            wraps[w].style.transform = activeFilter !== 'none' ? 'translate3d(0,0,0)' : '';
+            wraps[w].style.filter = '';
+            wraps[w].style.webkitFilter = '';
+            wraps[w].style.transform = '';
         }
         var vids = document.querySelectorAll('video');
         for (var i = 0; i < vids.length; i++) {
-            if (activeFilter !== 'none') {
-                vids[i].style.opacity = '0.999';
-                vids[i].style.transform = 'translateZ(0)';
-                vids[i].style.filter = '';
-                vids[i].style.webkitFilter = '';
-            } else {
-                vids[i].style.opacity = '1';
-                vids[i].style.transform = '';
-                vids[i].style.filter = 'none';
-                vids[i].style.webkitFilter = 'none';
-            }
+            vids[i].style.opacity = '';
+            vids[i].style.transform = '';
+            vids[i].style.filter = '';
+            vids[i].style.webkitFilter = '';
         }
 
-        // Слой Б: гарантированный оптический OSD-оверлей (работает даже поверх Hardware Video Overlay!)
+        // Оптический OSD-слой поверх видео (работает на 100% прошивок VIDAA)
         var fxEl = ensureVideoFxOverlay();
         if (playerActiveFlag && vidPic !== 'off' && cfg.overlayBg) {
             fxEl.style.background = cfg.overlayBg;
@@ -7143,37 +7061,29 @@
     }
 
     function openPlayerPictureMenu() {
-        var cur = getSetting('suite_video_picture');
-        var forceComp = !!getSetting('suite_video_force_comp');
+        var cur = normalizeVideoPictureKey(getSetting('suite_video_picture') || 'off');
         Lampa.Select.show({
-            title: '🎨 Пресет картинки (Видео / HDR+ / 4K Upscale)',
+            title: '🎨 Оптический фильтр плеера',
             items: [
-                { title: (cur === 'hdr' ? '✅ ' : '') + '🌟 HDR+ Boost (контраст и сочность)', val: 'hdr' },
-                { title: (cur === 'hdr_vivid' ? '✅ ' : '') + '💎 HDR+ Кино Макс (усиленный)', val: 'hdr_vivid' },
-                { title: (cur === 'upscale_cinema' ? '✅ ' : '') + '⚡ Кино 4K Резкость + HDR+ (SVG Sharpen)', val: 'upscale_cinema' },
-                { title: (cur === 'upscale_anime' ? '✅ ' : '') + '⚡ Аниме 4K Контур + Vivid (SVG Sharpen)', val: 'upscale_anime' },
-                { title: (cur === 'off' ? '✅ ' : '') + 'Стандартная картинка', val: 'off' },
-                { title: (cur === 'anime' ? '✅ ' : '') + '🌸 Аниме Vivid (сочные цвета)', val: 'anime' },
-                { title: (cur === 'shadows' ? '✅ ' : '') + '🔦 Вытянуть тени (для тёмных сцен)', val: 'shadows' },
-                { title: (cur === 'warm' ? '✅ ' : '') + '🎬 Тёплый кинотеатр', val: 'warm' },
-                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (мягкая яркость)', val: 'night' },
-                { title: '🔧 Глубокий рендер фильтров (GPU): ' + (forceComp ? 'ВКЛ' : 'ВЫКЛ'), subtitle: 'Выключите, если на тяжёлом 4K есть подёргивания (останется оптический слой)', val: '__toggle_comp__' }
+                { title: (cur === 'off' ? '✅ ' : '') + 'Стандартная картинка (без фильтра)', val: 'off' },
+                { title: (cur === 'night' ? '✅ ' : '') + '🌙 Ночной комфорт (затемнение -38%)', val: 'night' },
+                { title: (cur === 'night_deep' ? '✅ ' : '') + '🌑 Глубокая ночь (-56% + тепло)', val: 'night_deep' },
+                { title: (cur === 'warm' ? '✅ ' : '') + '🎬 Тёплый кинотеатр (янтарный + виньетка)', val: 'warm' },
+                { title: (cur === 'cinema_vignette' ? '✅ ' : '') + '🎥 IMAX Виньетка (глубокие чёрные края)', val: 'cinema_vignette' },
+                { title: (cur === 'cool' ? '✅ ' : '') + '❄️ Холодный сапфир (убирает желтизну)', val: 'cool' },
+                { title: (cur === 'shadows' ? '✅ ' : '') + '🔦 Мягкая подсветка тёмных сцен', val: 'shadows' },
+                { title: 'ℹ️ Контраст / Резкость / HDR меняются в меню самого ТВ Hisense', val: '__info__' }
             ],
             onSelect: function (sel) {
-                if (sel.val === '__toggle_comp__') {
-                    var nextComp = !getSetting('suite_video_force_comp');
-                    Lampa.Storage.set('suite_video_force_comp', nextComp);
-                    applyStyles();
-                    applyInlineVideoPicture();
-                    notify('🔧 Глубокий рендер фильтров (GPU): ' + (nextComp ? 'ВКЛ' : 'ВЫКЛ'));
+                if (sel.val === '__info__') {
+                    notify('💡 На VIDAA видео идёт в обход браузерных фильтров — HDR, контраст и резкость настраиваются в меню изображения ТВ Hisense');
                     if (playerActiveFlag) Lampa.Controller.toggle('player');
                     return;
                 }
                 manualPicOverride = true;
                 Lampa.Storage.set('suite_video_picture', sel.val);
-                applyStyles();
                 applyInlineVideoPicture();
-                notify('🎨 Картинка: ' + sel.title.replace('✅ ', ''));
+                notify('🎨 Фильтр: ' + sel.title.replace('✅ ', ''));
                 if (playerActiveFlag) Lampa.Controller.toggle('player');
             },
             onBack: function () {
@@ -7203,7 +7113,6 @@
             title: '🎚️ Звук и Статус потока',
             items: [
                 { title: streamInfo, subtitle: 'Нажмите для полного теста сети ТВ (мс + Мбит/с)', kind: 'speedtest' },
-                { title: '✨ X-Ray — Кто в кадре', subtitle: 'Актёры и персонажи текущего тайтла', kind: 'xray' },
                 { title: (cur === 'night' ? '✅ ' : '') + '🌙 DSP: Ночной (Голос + Анти-взрывы)', val: 'night', kind: 'dsp' },
                 { title: (cur === 'voice' ? '✅ ' : '') + '🗣️ DSP: Усиление голоса', val: 'voice', kind: 'dsp' },
                 { title: (cur === 'off' ? '✅ ' : '') + 'DSP: Выключен', val: 'off', kind: 'dsp' },
@@ -7214,10 +7123,6 @@
             onSelect: function (sel) {
                 if (sel.kind === 'speedtest') {
                     openNetworkSpeedTest();
-                    return;
-                }
-                if (sel.kind === 'xray') {
-                    openPlayerXrayModal();
                     return;
                 }
                 var vid = document.querySelector('video');
@@ -7302,14 +7207,6 @@
             document.body.appendChild(nextToastEl);
         }
 
-        if (!xrayBtnEl) {
-            xrayBtnEl = document.createElement('div');
-            xrayBtnEl.id = 'lampa-suite-xray-btn';
-            xrayBtnEl.textContent = '✨ X-Ray • Кто в кадре';
-            xrayBtnEl.addEventListener('click', openPlayerXrayModal);
-            document.body.appendChild(xrayBtnEl);
-        }
-
         if (!Lampa.Player || !Lampa.Player.listener) return;
 
         ['keydown', 'click', 'touchstart'].forEach(function (evt) {
@@ -7360,8 +7257,6 @@
             streamStartTs = Date.now();
             streamTtfbMs = 0;
             streamStallCount = 0;
-            if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
-            if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
             applyInlineVideoPicture();
@@ -7422,21 +7317,11 @@
                     if (getSetting('suite_player_pause_dim') && pauseDimEl) {
                         pauseDimEl.style.display = 'block';
                     }
-                    if (getSetting('suite_pause_xray') && xrayBtnEl && lastOpenedMovie && lastOpenedMovie.id) {
-                        if (xrayPauseTimer) clearTimeout(xrayPauseTimer);
-                        xrayPauseTimer = setTimeout(function () {
-                            if (playerActiveFlag && video.paused && xrayBtnEl) {
-                                xrayBtnEl.style.display = 'block';
-                            }
-                        }, 1500);
-                    }
                 });
 
                 video.addEventListener('play', function () {
                     resetPlayerHudAutoHide();
                     if (pauseDimEl) pauseDimEl.style.display = 'none';
-                    if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
-                    if (xrayBtnEl) xrayBtnEl.style.display = 'none';
                 });
 
                 video.addEventListener('seeked', function () {
@@ -7524,8 +7409,6 @@
             document.body.classList.remove('lampa-suite-hud-hidden');
             if (playerHudTimer) { clearTimeout(playerHudTimer); playerHudTimer = null; }
             if (videoFilterWatchId) { clearInterval(videoFilterWatchId); videoFilterWatchId = null; }
-            if (xrayPauseTimer) { clearTimeout(xrayPauseTimer); xrayPauseTimer = null; }
-            if (xrayBtnEl) xrayBtnEl.style.display = 'none';
             if (pauseDimEl) pauseDimEl.style.display = 'none';
             if (nextToastEl) nextToastEl.style.display = 'none';
             if (videoFxOverlayEl) { videoFxOverlayEl.style.display = 'none'; videoFxOverlayEl.style.background = 'none'; }
@@ -8570,13 +8453,70 @@
     }
 
     function initUiSounds() {
+        var lastColorActionTs = 0;
+        var suppressFavoriteUntil = 0;
+
+        function detectColorButton(code, keyName) {
+            var k = String(keyName || '');
+            var ke = window.KeyEvent || null;
+            if (code === 403 || code === 183 || code === 112 || (ke && code === ke.VK_RED) || k === 'Red' || k === 'ColorF0Red' || k === 'F1') return 'red';
+            if (code === 404 || code === 184 || code === 113 || (ke && code === ke.VK_GREEN) || k === 'Green' || k === 'ColorF1Green' || k === 'F2') return 'green';
+            if (code === 405 || code === 185 || code === 114 || (ke && code === ke.VK_YELLOW) || k === 'Yellow' || k === 'ColorF2Yellow' || k === 'F3') return 'yellow';
+            if (code === 406 || code === 186 || code === 115 || (ke && code === ke.VK_BLUE) || k === 'Blue' || k === 'ColorF3Blue' || k === 'F4') return 'blue';
+            return '';
+        }
+
+        function triggerColorButtonAction(color) {
+            var now = Date.now();
+            suppressFavoriteUntil = now + 500;
+            if (now - lastColorActionTs < 350) return;
+            lastColorActionTs = now;
+            if (color === 'red') openModsTvIptv();
+            else if (color === 'green') openLibraryScreen('watching');
+            else if (color === 'yellow') openAiSearchHub();
+            else if (color === 'blue') openQuickHub();
+        }
+
+        // Уровень 1: перехват Lampa.Keypad.listener.send до того, как событие получат Lampa / MODS's
+        try {
+            if (Lampa.Keypad && Lampa.Keypad.listener && typeof Lampa.Keypad.listener.send === 'function' && !Lampa.Keypad.listener._suiteWrapped) {
+                var origSend = Lampa.Keypad.listener.send;
+                Lampa.Keypad.listener._suiteWrapped = true;
+                Lampa.Keypad.listener.send = function (eventName, data) {
+                    var code = (data && (data.code || data.keyCode)) || 0;
+                    if (Date.now() < remoteKeyTestUntil && eventName === 'keydown' && code && code !== 13 && code !== 37 && code !== 38 && code !== 39 && code !== 40) {
+                        notify('🔧 Keypad: code=' + code);
+                    }
+                    var color = detectColorButton(code, '');
+                    var modalOpen = !!($('.modal').length || $('.selectbox').length);
+                    if (color && getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen && (eventName === 'keydown' || eventName === 'keyup')) {
+                        suppressFavoriteUntil = Date.now() + 500;
+                        if (eventName === 'keydown') triggerColorButtonAction(color);
+                        return;
+                    }
+                    return origSend.apply(this, arguments);
+                };
+            }
+        } catch (eKp) {}
+
+        // Уровень 3: блокировка паразитного перехода в «Избранное / Просмотры» (favorite) в течение 500 мс после нажатия цветной кнопки
+        try {
+            if (Lampa.Activity && typeof Lampa.Activity.push === 'function' && !Lampa.Activity._suiteColorGuarded) {
+                var origPush = Lampa.Activity.push;
+                Lampa.Activity._suiteColorGuarded = true;
+                Lampa.Activity.push = function (obj) {
+                    if (Date.now() < suppressFavoriteUntil && obj && obj.component === 'favorite') {
+                        return;
+                    }
+                    return origPush.apply(this, arguments);
+                };
+            }
+        } catch (ePush) {}
+
+        // Уровень 2: глобальный capture на window
         function handleGlobalRemoteKey(e) {
             var code = e.keyCode || e.which || 0;
             var keyName = String(e.key || '');
-            var isRed = code === 403 || keyName === 'Red' || keyName === 'ColorF0Red';
-            var isGreen = code === 404 || keyName === 'Green' || keyName === 'ColorF1Green';
-            var isYellow = code === 405 || keyName === 'Yellow' || keyName === 'ColorF2Yellow';
-            var isBlue = code === 406 || keyName === 'Blue' || keyName === 'ColorF3Blue';
 
             if (Date.now() < remoteKeyTestUntil && e.type === 'keydown' && code !== 13 && code !== 37 && code !== 38 && code !== 39 && code !== 40) {
                 notify('🔧 Пульт: keyCode=' + code + ', key=' + keyName);
@@ -8593,16 +8533,13 @@
                 }
             }
 
-            if (getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen && (isRed || isGreen || isYellow || isBlue)) {
+            var color = detectColorButton(code, keyName);
+            if (getSetting('suite_color_keys') && !playerActiveFlag && !modalOpen && color) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-                if (e.type === 'keydown') {
-                    if (isRed) openModsTvIptv();
-                    else if (isGreen) openLibraryScreen('watching');
-                    else if (isYellow) openAiSearchHub();
-                    else if (isBlue) openQuickHub();
-                }
+                suppressFavoriteUntil = Date.now() + 500;
+                if (e.type === 'keydown') triggerColorButtonAction(color);
                 return;
             }
 
@@ -9048,51 +8985,6 @@
         }, function (err) {
             if (err === 'no_key') notify('В оффлайн-базе этого аниме нет — добавьте Gemini API Key для авторазбора');
             else notify('❌ Ошибка Gemini AI (' + err + ')');
-        });
-    }
-
-    // --- X-RAY НА ПАУЗЕ В ПЛЕЕРЕ ---
-    function openPlayerXrayModal() {
-        if (!lastOpenedMovie || !lastOpenedMovie.id) {
-            notify('Нет данных о текущем фильме');
-            return;
-        }
-        var movie = lastOpenedMovie;
-        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
-        notify('✨ Загружаем актёров и персонажей...');
-        fetchTmdb((isTv ? 'tv/' : 'movie/') + movie.id + '/credits', null, function (cred) {
-            var cast = (cred && Array.isArray(cred.cast)) ? cred.cast.slice(0, 12) : [];
-            if (!cast.length) {
-                notify('Список актёров пуст');
-                return;
-            }
-            var items = cast.map(function (c) {
-                return {
-                    title: c.name || 'Актёр',
-                    subtitle: c.character ? ('Роль: ' + c.character) : 'В кадре',
-                    person: c
-                };
-            });
-            Lampa.Select.show({
-                title: '✨ X-Ray — ' + (movie.title || movie.name || ''),
-                items: items,
-                onSelect: function (sel) {
-                    if (sel.person && sel.person.id && Lampa.Activity) {
-                        Lampa.Activity.push({
-                            url: '',
-                            component: 'actor',
-                            id: sel.person.id,
-                            title: sel.person.name,
-                            source: 'tmdb'
-                        });
-                    }
-                },
-                onBack: function () {
-                    if (playerActiveFlag) Lampa.Controller.toggle('player');
-                }
-            });
-        }, function () {
-            notify('Ошибка загрузки X-Ray');
         });
     }
 
