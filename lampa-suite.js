@@ -2,13 +2,15 @@
     'use strict';
 
     var PLUGIN_ID = 'lampa_suite';
-    var PLUGIN_VERSION = '6.0.0';
+    var PLUGIN_VERSION = '6.1.0';
     var STYLE_ID = 'lampa-suite-styles';
 
     var STORAGE_BLACKLIST = 'lampa_suite_blacklist';
     var STORAGE_FOLDERS = 'lampa_suite_folders';
     var STORAGE_KW_CACHE = 'lampa_suite_kw_cache_v1';
-    var STORAGE_BG_POOL = 'lampa_suite_bg_pool_v2';
+    var STORAGE_BG_POOL = 'lampa_suite_bg_pool_v3';
+    var STORAGE_CUSTOM_BG_SHOWS = 'lampa_suite_custom_bg_v2';
+    var STORAGE_BG_BLOCKED = 'lampa_suite_bg_blocked_v1';
     var STORAGE_LIBRARY = 'lampa_suite_library_v1';
     var STORAGE_ANILIST_CACHE = 'lampa_suite_anilist_cache_v1';
     var STORAGE_SEASON_CHECK = 'lampa_suite_season_check_ts';
@@ -35,9 +37,9 @@
         suite_mod_card_info: true,
         suite_mod_personal: true,
 
-        // TOKYO+ v6.0 LITE (Вариант 2: Festive Garland & Bow)
+        // ARCTIC AURORA 4 — Nordic Starlight
         suite_tokyo_skin: true,
-        suite_garland: true,
+        suite_season_decor: 'winter',
         suite_deep_lite: true,
         suite_clean_menu: true,
         suite_clean_header: true,
@@ -1308,67 +1310,69 @@
     }
 
     // =========================================================================
-    // МОДУЛЬ 1: TOKYO+ v6.0 FESTIVE LITE (ВАРИАНТ 2 — ГИРЛЯНДА, БАНТ И DEEP LITE)
+    // МОДУЛЬ 1: ARCTIC AURORA 4 — NORDIC STARLIGHT + СЕЗОННОСТЬ (4 СЕЗОНА)
     // =========================================================================
-    function buildTokyoFestiveCss() {
+    function buildAuroraStarlightCss() {
         var s = [];
-        var focusGrad = 'linear-gradient(135deg, #dc2626 0%, #b45309 100%)';
+        var activeGrad = 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)';
+        var season = String(getSetting('suite_season_decor') || 'winter');
+        var hasDecor = season !== 'none';
 
-        // База: глубокий изумрудный, королевское золото, зимний красный, белый
-        s.push('body { background: #061012 !important; color: #f8fafc !important; }');
+        // База: глубокий сапфир, ледяной циан, звёздное золото, снежный белый
+        s.push('body { background: #050d1a !important; color: #f8fafc !important; }');
 
-        // Чистая верхняя шапка с отступом под гирлянду
-        var topPad = getSetting('suite_garland') ? '1.65em' : '0.55em';
-        s.push('.head { position: relative !important; background: linear-gradient(180deg, rgba(6, 16, 18, 0.90) 0%, rgba(6, 16, 18, 0.35) 85%, transparent 100%) !important; padding: ' + topPad + ' 1.3em 0.45em 1.3em !important; z-index: 15 !important; }');
-        s.push('.lampa-suite-brand-pill { display: inline-flex; align-items: center; gap: 0.42em; padding: 0.18em 0.65em; border-radius: 999px; background: rgba(6, 16, 18, 0.94); color: #e5b869; border: 1.5px solid #e5b869; letter-spacing: 0.1em; font-weight: 800; font-size: 0.86em; margin-right: 0.65em; }');
-        s.push('.lampa-suite-brand-tag { display: inline-block; padding: 0.1em 0.42em; border-radius: 999px; background: #e5b869; color: #061012; font-size: 0.68em; font-weight: 900; letter-spacing: 0.04em; }');
-        s.push('.head__action { border-radius: 999px !important; background: rgba(8, 22, 21, 0.92) !important; border: 1px solid rgba(229, 184, 105, 0.42) !important; color: #ffffff !important; }');
-        s.push('.head__action.focus, .head__action.hover { background: ' + focusGrad + ' !important; color: #ffffff !important; border-color: #e5b869 !important; }');
-        s.push('.head__time { color: #ffffff !important; }');
+        // Чистая верхняя шапка с отступом под сезонный декор
+        var topPad = hasDecor ? '1.6em' : '0.65em';
+        s.push('.head { position: relative !important; background: linear-gradient(180deg, rgba(5, 13, 26, 0.90) 0%, rgba(5, 13, 26, 0.35) 85%, transparent 100%) !important; padding: ' + topPad + ' 1.3em 0.45em 1.3em !important; z-index: 15 !important; }');
+        s.push('.lampa-suite-brand-pill { display: inline-flex; align-items: center; gap: 0.38em; padding: 0.2em 0.72em; border-radius: 999px; background: rgba(5, 13, 26, 0.94); color: #f8fafc; border: 1.5px solid #38bdf8; letter-spacing: 0.1em; font-weight: 800; font-size: 0.86em; margin-right: 0.65em; }');
+        s.push('.lampa-suite-brand-star { color: #f0c878; font-size: 1.02em; line-height: 1; }');
+        s.push('.head__action { border-radius: 999px !important; background: rgba(8, 22, 42, 0.92) !important; border: 1px solid rgba(56, 189, 248, 0.42) !important; color: #f8fafc !important; }');
+        s.push('.head__action.focus, .head__action.hover { background: ' + activeGrad + ' !important; color: #04101f !important; border-color: #f8fafc !important; }');
+        s.push('.head__time { color: #f8fafc !important; }');
+        s.push('.lampa-suite-season-btn { margin-right: 0.35em !important; }');
 
-        // Плавающая изумрудная капсула левого меню с золотой рамкой и бантом
+        // Плавающая узкая сапфировая капсула левого меню (БЕЗ банта)
         s.push('.wrap__left { overflow: visible !important; }');
         s.push('.wrap__content { padding-left: 0.65em !important; box-sizing: border-box !important; }');
-        s.push('.menu { position: relative !important; overflow: visible !important; margin: 1.15em 0.25em 0.7em 0.25em !important; width: calc(100% - 0.5em) !important; max-width: 100% !important; border-radius: 26px !important; background: rgba(7, 19, 20, 0.94) !important; border: 1.5px solid rgba(229, 184, 105, 0.46) !important; padding: 0.58em 0.42em 0.5em 0.42em !important; }');
-        s.push('.menu__item { border-radius: 14px !important; margin: 0.07em 0 !important; padding: 0.42em 0.65em !important; border: 1px solid transparent !important; color: #e5e7eb !important; }');
-        s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: ' + focusGrad + ' !important; color: #ffffff !important; border-color: #e5b869 !important; transform: none !important; }');
-        s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg, .menu__item.hover .menu__ico svg { color: #ffffff !important; }');
-        s.push('#lampa-suite-menu-bow { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 44px; height: 28px; pointer-events: none !important; z-index: 6; }');
-        s.push('body.lampa-suite-player-on #lampa-suite-menu-bow, body.lampa-suite-no-garland #lampa-suite-menu-bow { display: none !important; }');
+        s.push('.menu { position: relative !important; overflow: visible !important; margin: 0.9em 0.25em 0.7em 0.25em !important; width: calc(100% - 0.5em) !important; max-width: 100% !important; border-radius: 26px !important; background: rgba(6, 16, 32, 0.94) !important; border: 1.5px solid rgba(56, 189, 248, 0.36) !important; padding: 0.52em 0.42em !important; }');
+        s.push('.menu__item { border-radius: 14px !important; margin: 0.07em 0 !important; padding: 0.42em 0.65em !important; border: 1px solid transparent !important; color: #e2e8f0 !important; }');
+        s.push('.menu__item.focus, .menu__item.traverse, .menu__item.hover { background: ' + activeGrad + ' !important; color: #04101f !important; border-color: #f0f9ff !important; transform: none !important; }');
+        s.push('.menu__item.focus .menu__ico svg, .menu__item.traverse .menu__ico svg, .menu__item.hover .menu__ico svg { color: #04101f !important; }');
 
-        // Гирлянда (статичный SVG — 0% CPU/GPU анимации)
-        s.push('#lampa-suite-garland { position: fixed; top: 0; left: 0; right: 0; height: 54px; pointer-events: none !important; z-index: 20 !important; overflow: hidden; }');
-        s.push('#lampa-suite-garland svg { display: block; width: 100%; height: 100%; }');
-        s.push('body.lampa-suite-player-on #lampa-suite-garland, body.lampa-suite-no-garland #lampa-suite-garland { display: none !important; }');
+        // Статичная сезонная линия сверху (0% CPU/GPU анимации, без хвойных «сапог»!)
+        s.push('#lampa-suite-season-bar { position: fixed; top: 0; left: 0; right: 0; height: 48px; pointer-events: none !important; z-index: 20 !important; overflow: hidden; }');
+        s.push('#lampa-suite-season-bar svg { display: block; width: 100%; height: 100%; }');
+        s.push('body.lampa-suite-player-on #lampa-suite-season-bar { display: none !important; }');
 
-        // Заголовки лент с золотой вертикальной полоской
+        // Заголовки лент с цианово-золотой вертикальной полоской
         s.push('.items-line__head { margin-bottom: 0.88em !important; padding-top: 0.22em !important; position: relative !important; z-index: 2 !important; }');
         s.push('.items-line__body { padding-top: 0.18em !important; }');
-        s.push('.items-line__title { font-weight: 700 !important; color: #ffffff !important; border-left: 3.5px solid #e5b869 !important; padding-left: 0.5em !important; }');
+        s.push('.items-line__title { font-weight: 700 !important; color: #f8fafc !important; border-left: 3.5px solid #38bdf8 !important; padding-left: 0.5em !important; }');
 
-        // Карточки: двойная золотая рамка фокуса (без scale и box-shadow — 60fps!)
+        // Карточки: двойная бело-голубая рамка фокуса (без scale и box-shadow — 60fps!)
         s.push('.card__view, .card__img { border-radius: 14px !important; }');
         s.push('.card__view { box-shadow: none !important; }');
         s.push('.card__view::after { top: -2px !important; left: -2px !important; right: -2px !important; bottom: -2px !important; border-radius: 14px !important; border: 2px solid transparent !important; box-shadow: none !important; }');
         s.push('.card.focus .card__view, .card.hover .card__view { transform: none !important; box-shadow: none !important; }');
-        s.push('.card.focus .card__view::after, .card.hover .card__view::after { border-color: #e5b869 !important; outline: 1.5px solid rgba(244, 203, 119, 0.55) !important; outline-offset: 2px !important; box-shadow: none !important; }');
+        s.push('.card.focus .card__view::after, .card.hover .card__view::after { border-color: #f8fafc !important; outline: 2px solid #38bdf8 !important; outline-offset: 2px !important; box-shadow: none !important; }');
 
-        // Рейтинг слева вверху, TV/Фильм справа вверху
-        s.push('.card__vote { position: absolute !important; top: 0.42em !important; left: 0.42em !important; right: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: rgba(6, 16, 18, 0.92) !important; color: #f4cb77 !important; border: 1px solid #e5b869 !important; font-weight: 700 !important; padding: 0.12em 0.44em !important; z-index: 4 !important; line-height: 1.25 !important; }');
-        s.push('.card__type { position: absolute !important; top: 0.42em !important; right: 0.42em !important; left: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: #c81e2b !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; font-weight: 700 !important; padding: 0.12em 0.44em !important; z-index: 4 !important; line-height: 1.25 !important; }');
-        s.push('.card__quality { border-radius: 7px !important; background: rgba(6, 78, 59, 0.92) !important; color: #ffffff !important; border: 1px solid #10b981 !important; font-weight: 700 !important; }');
+        // Рейтинг слева вверху (звёздное золото), TV/Фильм справа вверху (арктический циан)
+        s.push('.card__vote { position: absolute !important; top: 0.42em !important; left: 0.42em !important; right: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: rgba(5, 13, 26, 0.92) !important; color: #f0c878 !important; border: 1px solid #f0c878 !important; font-weight: 700 !important; padding: 0.12em 0.44em !important; z-index: 4 !important; line-height: 1.25 !important; }');
+        s.push('.card__type { position: absolute !important; top: 0.42em !important; right: 0.42em !important; left: auto !important; bottom: auto !important; margin: 0 !important; border-radius: 7px !important; background: #0284c7 !important; color: #ffffff !important; border: 1px solid rgba(186, 230, 253, 0.45) !important; font-weight: 700 !important; padding: 0.12em 0.44em !important; z-index: 4 !important; line-height: 1.25 !important; }');
+        s.push('.card__quality { border-radius: 7px !important; background: rgba(7, 89, 133, 0.92) !important; color: #f8fafc !important; border: 1px solid #38bdf8 !important; font-weight: 700 !important; }');
         s.push('.card__icons { top: 2.35em !important; }');
-        s.push('.card__title { color: #ffffff !important; }');
+        s.push('.card__title { color: #f8fafc !important; }');
 
-        // Кнопки карточки и окна
-        s.push('.full-start__button { border-radius: 999px !important; background: rgba(7, 19, 20, 0.92) !important; border: 1px solid rgba(229, 184, 105, 0.42) !important; padding: 0.62em 1.2em !important; font-weight: 600 !important; color: #ffffff !important; }');
-        s.push('.full-start__button.focus, .full-start__button.hover { background: ' + focusGrad + ' !important; color: #ffffff !important; border-color: #e5b869 !important; }');
-        s.push('.simple-button { border-radius: 12px !important; background: rgba(7, 19, 20, 0.92) !important; border: 1px solid rgba(229, 184, 105, 0.34) !important; color: #ffffff !important; }');
-        s.push('.simple-button.focus, .simple-button.hover { background: ' + focusGrad + ' !important; color: #ffffff !important; border-color: #e5b869 !important; }');
+        // Кнопки карточки и модальные окна
+        s.push('.full-start__button { border-radius: 999px !important; background: rgba(8, 22, 42, 0.92) !important; border: 1px solid rgba(56, 189, 248, 0.42) !important; padding: 0.62em 1.15em !important; font-weight: 600 !important; color: #f8fafc !important; }');
+        s.push('.full-start__button.focus, .full-start__button.hover { background: ' + activeGrad + ' !important; color: #04101f !important; border-color: #f8fafc !important; }');
+        s.push('.full-start__button.lampa-suite-bg-active { border-color: #f0c878 !important; color: #f0c878 !important; }');
+        s.push('.simple-button { border-radius: 12px !important; background: rgba(8, 22, 42, 0.92) !important; border: 1px solid rgba(56, 189, 248, 0.34) !important; color: #f8fafc !important; }');
+        s.push('.simple-button.focus, .simple-button.hover { background: ' + activeGrad + ' !important; color: #04101f !important; border-color: #f8fafc !important; }');
         s.push('.full-start-new__poster img, .full-start__poster img { border-radius: 16px !important; }');
-        s.push('.settings__content, .selectbox__content, .modal__content { background: #071313 !important; border: 1px solid rgba(229, 184, 105, 0.40) !important; border-radius: 20px !important; }');
+        s.push('.settings__content, .selectbox__content, .modal__content { background: #071224 !important; border: 1px solid rgba(56, 189, 248, 0.40) !important; border-radius: 20px !important; }');
         s.push('.settings-param, .settings-folder, .selectbox-item { border-radius: 12px !important; margin-bottom: 0.2em !important; }');
-        s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: ' + focusGrad + ' !important; color: #ffffff !important; }');
+        s.push('.settings-param.focus, .settings-folder.focus, .selectbox-item.focus { background: ' + activeGrad + ' !important; color: #04101f !important; }');
         return s.join('\n');
     }
 
@@ -1377,80 +1381,164 @@
         if (!getSetting('suite_mod_ui') || !getSetting('suite_tokyo_skin')) return;
         var titleEl = $('.head__title');
         if (titleEl.length) {
-            titleEl.prepend('<span class="lampa-suite-brand-pill">TOKYO+ <span class="lampa-suite-brand-tag">v6.0</span></span>');
+            titleEl.prepend('<span class="lampa-suite-brand-pill"><span class="lampa-suite-brand-star">✦</span>AURORA+</span>');
         }
     }
 
-    function ensureFestiveGarland() {
-        var el = document.getElementById('lampa-suite-garland');
-        var show = !!getSetting('suite_mod_ui') && !!getSetting('suite_garland');
-        document.body.classList.toggle('lampa-suite-no-garland', !show);
+    function getSeasonBtnSvg(season) {
+        if (season === 'spring') {
+            return '<circle cx="12" cy="12" r="2.2" fill="#f9a8d4"></circle><path d="M12 3c1.8 2.2 1.8 4.4 0 6-1.8-1.6-1.8-3.8 0-6zM21 12c-2.2 1.8-4.4 1.8-6 0 1.6-1.8 3.8-1.8 6 0zM12 21c-1.8-2.2-1.8-4.4 0-6 1.8 1.6 1.8 3.8 0 6zM3 12c2.2-1.8 4.4-1.8 6 0-1.6 1.8-3.8 1.8-6 0z" stroke="#f9a8d4" stroke-width="1.6" fill="none"></path>';
+        }
+        if (season === 'summer') {
+            return '<circle cx="12" cy="12" r="4" stroke="#f0c878" stroke-width="2" fill="none"></circle><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#f0c878" stroke-width="1.8" stroke-linecap="round"></path>';
+        }
+        if (season === 'autumn') {
+            return '<path d="M12 2l2.2 5.2L19 5.5l-2.2 4.8L21 12l-5.2 2.2 1.2 4.3-4-2.2V22h-2v-5.7l-4 2.2 1.2-4.3L3 12l4.2-1.7L5 5.5l4.8 1.7z" stroke="#fb923c" stroke-width="1.6" fill="none" stroke-linejoin="round"></path>';
+        }
+        if (season === 'none') {
+            return '<path d="M12 3l2.1 6.2L20 12l-5.9 2.8L12 21l-2.1-6.2L4 12l5.9-2.8z" stroke="#38bdf8" stroke-width="1.8" fill="none" stroke-linejoin="round"></path>';
+        }
+        // winter (snowflake)
+        return '<path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" stroke="#7dd3fc" stroke-width="1.8" stroke-linecap="round"></path>';
+    }
+
+    function updateSeasonBtnIcon() {
+        var btn = $('.lampa-suite-season-btn svg');
+        if (!btn.length) return;
+        btn.html(getSeasonBtnSvg(String(getSetting('suite_season_decor') || 'winter')));
+    }
+
+    function buildSeasonBarSvg(season) {
+        if (season === 'winter') {
+            // Изящная тонкая гирлянда БЕЗ угловых хвойных «сапог»!
+            return '<svg viewBox="0 0 1920 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<defs><linearGradient id="asLineW" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#f0c878"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>' +
+                '<rect x="0" y="0" width="1920" height="2.5" fill="url(#asLineW)" opacity="0.85"/>' +
+                '<path d="M0,3 Q160,30 320,5 Q480,30 640,5 Q800,30 960,5 Q1120,30 1280,5 Q1440,30 1600,5 Q1760,30 1920,3" fill="none" stroke="#94a3b8" stroke-width="1.4" opacity="0.72"/>' +
+                '<circle cx="80" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="80" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="160" cy="17" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="160" cy="17" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="240" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="240" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="400" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="400" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="480" cy="17" r="6" fill="#f0c878" opacity="0.22"/><circle cx="480" cy="17" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="560" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="560" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="720" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="720" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="800" cy="17" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="800" cy="17" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="880" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="880" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="1040" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="1040" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="1120" cy="17" r="6" fill="#f0c878" opacity="0.22"/><circle cx="1120" cy="17" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="1200" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="1200" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="1360" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="1360" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="1440" cy="17" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="1440" cy="17" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="1520" cy="14" r="6" fill="#f0c878" opacity="0.22"/><circle cx="1520" cy="14" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="1680" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="1680" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<circle cx="1760" cy="17" r="6" fill="#f0c878" opacity="0.22"/><circle cx="1760" cy="17" r="2.6" fill="#fef08a"/>' +
+                '<circle cx="1840" cy="14" r="6" fill="#38bdf8" opacity="0.24"/><circle cx="1840" cy="14" r="2.6" fill="#bae6fd"/>' +
+                '<polygon points="320,16 324,23 320,30 316,23" fill="#bae6fd" opacity="0.9"/>' +
+                '<polygon points="640,16 644,23 640,30 636,23" fill="#f0c878" opacity="0.9"/>' +
+                '<polygon points="960,16 964,23 960,30 956,23" fill="#bae6fd" opacity="0.9"/>' +
+                '<polygon points="1280,16 1284,23 1280,30 1276,23" fill="#f0c878" opacity="0.9"/>' +
+                '<polygon points="1600,16 1604,23 1600,30 1596,23" fill="#bae6fd" opacity="0.9"/>' +
+                '<line x1="320" y1="5" x2="320" y2="16" stroke="#7dd3fc" stroke-width="1"/>' +
+                '<line x1="640" y1="5" x2="640" y2="16" stroke="#f0c878" stroke-width="1"/>' +
+                '<line x1="960" y1="5" x2="960" y2="16" stroke="#7dd3fc" stroke-width="1"/>' +
+                '<line x1="1280" y1="5" x2="1280" y2="16" stroke="#f0c878" stroke-width="1"/>' +
+                '<line x1="1600" y1="5" x2="1600" y2="16" stroke="#7dd3fc" stroke-width="1"/>' +
+                '</svg>';
+        }
+        if (season === 'spring') {
+            return '<svg viewBox="0 0 1920 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<defs><linearGradient id="asLineSp" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#f9a8d4"/><stop offset="50%" stop-color="#fbcfe8"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>' +
+                '<rect x="0" y="0" width="1920" height="2.5" fill="url(#asLineSp)"/>' +
+                '<path d="M0,10 Q240,26 480,10 Q720,24 960,8 Q1200,26 1440,10 Q1680,24 1920,10" fill="none" stroke="#831843" stroke-width="2" opacity="0.72"/>' +
+                '<g fill="#f9a8d4">' +
+                    '<circle cx="140" cy="18" r="5"/><circle cx="150" cy="15" r="4.5" fill="#fff1f2"/><circle cx="144" cy="24" r="3.6"/>' +
+                    '<circle cx="380" cy="16" r="5"/><circle cx="390" cy="20" r="4.2" fill="#fff1f2"/>' +
+                    '<circle cx="620" cy="19" r="5.2"/><circle cx="630" cy="14" r="4" fill="#fff1f2"/>' +
+                    '<circle cx="880" cy="13" r="4.8"/><circle cx="891" cy="18" r="4" fill="#fff1f2"/>' +
+                    '<circle cx="1140" cy="19" r="5.2"/><circle cx="1150" cy="15" r="4.2" fill="#fff1f2"/>' +
+                    '<circle cx="1390" cy="15" r="5"/><circle cx="1400" cy="21" r="4" fill="#fff1f2"/>' +
+                    '<circle cx="1640" cy="18" r="5.2"/><circle cx="1650" cy="13" r="4.2" fill="#fff1f2"/>' +
+                    '<circle cx="1820" cy="14" r="4.6"/><circle cx="1830" cy="20" r="3.8" fill="#fff1f2"/>' +
+                '</g>' +
+                '<g fill="#fde047" opacity="0.85">' +
+                    '<circle cx="144" cy="18" r="1.6"/><circle cx="384" cy="18" r="1.6"/><circle cx="624" cy="17" r="1.6"/>' +
+                    '<circle cx="884" cy="15" r="1.6"/><circle cx="1144" cy="17" r="1.6"/><circle cx="1394" cy="17" r="1.6"/><circle cx="1644" cy="16" r="1.6"/>' +
+                '</g></svg>';
+        }
+        if (season === 'summer') {
+            return '<svg viewBox="0 0 1920 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<defs><linearGradient id="asLineSu" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="35%" stop-color="#38bdf8"/><stop offset="65%" stop-color="#f0c878"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>' +
+                '<rect x="0" y="0" width="1920" height="3" fill="url(#asLineSu)"/>' +
+                '<path d="M0,10 Q180,22 360,10 T720,10 T1080,10 T1440,10 T1800,10 T2160,10" fill="none" stroke="url(#asLineSu)" stroke-width="1.6" opacity="0.58"/>' +
+                '<g fill="#fef08a" opacity="0.85">' +
+                    '<circle cx="200" cy="18" r="2.2"/><circle cx="520" cy="14" r="2.5"/><circle cx="860" cy="19" r="2.2"/>' +
+                    '<circle cx="1220" cy="14" r="2.8"/><circle cx="1540" cy="18" r="2.4"/><circle cx="1780" cy="14" r="2.6"/>' +
+                '</g>' +
+                '<g fill="#38bdf8" opacity="0.7">' +
+                    '<circle cx="360" cy="19" r="2"/><circle cx="700" cy="17" r="2"/><circle cx="1040" cy="20" r="2"/><circle cx="1380" cy="17" r="2"/>' +
+                '</g></svg>';
+        }
+        if (season === 'autumn') {
+            return '<svg viewBox="0 0 1920 48" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<defs><linearGradient id="asLineAu" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#dc2626"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs>' +
+                '<rect x="0" y="0" width="1920" height="2.5" fill="url(#asLineAu)"/>' +
+                '<path d="M0,8 Q240,26 480,8 Q720,26 960,8 Q1200,26 1440,8 Q1680,26 1920,8" fill="none" stroke="#b45309" stroke-width="1.8" opacity="0.78"/>' +
+                '<path d="M150,15 l5,4 -2,6 -3,-2 -3,2 -2,-6 z" fill="#ea580c"/>' +
+                '<path d="M350,14 l6,4 -2,7 -4,-2 -4,2 -2,-7 z" fill="#dc2626"/>' +
+                '<path d="M590,16 l5,4 -2,6 -3,-2 -3,2 -2,-6 z" fill="#f59e0b"/>' +
+                '<path d="M840,14 l6,4 -2,7 -4,-2 -4,2 -2,-7 z" fill="#ea580c"/>' +
+                '<path d="M1090,16 l5,4 -2,6 -3,-2 -3,2 -2,-6 z" fill="#dc2626"/>' +
+                '<path d="M1340,14 l6,4 -2,7 -4,-2 -4,2 -2,-7 z" fill="#f59e0b"/>' +
+                '<path d="M1590,16 l5,4 -2,6 -3,-2 -3,2 -2,-6 z" fill="#ea580c"/>' +
+                '<path d="M1810,14 l6,4 -2,7 -4,-2 -4,2 -2,-7 z" fill="#dc2626"/>' +
+                '<g fill="#f0c878"><circle cx="250" cy="20" r="2.6"/><circle cx="480" cy="14" r="2.6"/><circle cx="720" cy="20" r="2.6"/><circle cx="960" cy="14" r="2.6"/><circle cx="1200" cy="20" r="2.6"/><circle cx="1440" cy="14" r="2.6"/><circle cx="1690" cy="20" r="2.6"/></g>' +
+                '</svg>';
+        }
+        // none — чистая двухцветная линия ARCTIC AURORA 4 (Nordic Starlight)
+        return '<svg viewBox="0 0 1920 12" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<defs><linearGradient id="asLineNone" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#f0c878"/></linearGradient></defs>' +
+            '<rect x="0" y="0" width="1920" height="3" fill="url(#asLineNone)"/>' +
+            '</svg>';
+    }
+
+    function ensureSeasonBar() {
+        var el = document.getElementById('lampa-suite-season-bar');
+        var show = !!getSetting('suite_mod_ui') && !!getSetting('suite_tokyo_skin');
         if (!show) {
             if (el) el.style.display = 'none';
             return;
         }
+        var season = String(getSetting('suite_season_decor') || 'winter');
         if (!el) {
             el = document.createElement('div');
-            el.id = 'lampa-suite-garland';
-            el.innerHTML =
-                '<svg viewBox="0 0 1920 56" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
-                    '<path d="M-10,4 Q160,36 320,8 Q480,36 640,8 Q800,36 960,8 Q1120,36 1280,8 Q1440,36 1600,8 Q1760,36 1930,4" fill="none" stroke="#8c6d3f" stroke-width="2" />' +
-                    // Тёплые огоньки
-                    '<circle cx="70" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="70" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="150" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="150" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="240" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="240" cy="18" r="3" fill="#f87171"/>' +
-                    '<circle cx="390" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="390" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="480" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="480" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="570" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="570" cy="18" r="3" fill="#f87171"/>' +
-                    '<circle cx="715" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="715" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="805" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="805" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="890" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="890" cy="18" r="3" fill="#f87171"/>' +
-                    '<circle cx="1030" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1030" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="1120" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1120" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="1210" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="1210" cy="18" r="3" fill="#f87171"/>' +
-                    '<circle cx="1355" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1355" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="1445" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1445" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="1530" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="1530" cy="18" r="3" fill="#f87171"/>' +
-                    '<circle cx="1675" cy="18" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1675" cy="18" r="3" fill="#fef08a"/>' +
-                    '<circle cx="1765" cy="24" r="7" fill="#fde68a" opacity="0.22"/><circle cx="1765" cy="24" r="3" fill="#fde68a"/>' +
-                    '<circle cx="1850" cy="18" r="7" fill="#dc2626" opacity="0.22"/><circle cx="1850" cy="18" r="3" fill="#f87171"/>' +
-                    // Новогодние шары в провисах
-                    '<line x1="320" y1="8" x2="320" y2="24" stroke="#e5b869" stroke-width="1.2"/><circle cx="320" cy="30" r="7" fill="#c81e2b" stroke="#e5b869" stroke-width="1.2"/>' +
-                    '<line x1="640" y1="8" x2="640" y2="22" stroke="#e5b869" stroke-width="1.2"/><circle cx="640" cy="28" r="6" fill="#d4af37"/>' +
-                    '<line x1="960" y1="8" x2="960" y2="24" stroke="#e5b869" stroke-width="1.2"/><circle cx="960" cy="30" r="7" fill="#c81e2b" stroke="#e5b869" stroke-width="1.2"/>' +
-                    '<line x1="1280" y1="8" x2="1280" y2="22" stroke="#e5b869" stroke-width="1.2"/><circle cx="1280" cy="28" r="6" fill="#d4af37"/>' +
-                    '<line x1="1600" y1="8" x2="1600" y2="24" stroke="#e5b869" stroke-width="1.2"/><circle cx="1600" cy="30" r="7" fill="#c81e2b" stroke="#e5b869" stroke-width="1.2"/>' +
-                    // Хвойные веточки и ягоды по верхним углам
-                    '<g fill="#14532d" opacity="0.92">' +
-                        '<path d="M0,0 L72,0 Q42,26 0,44 Z"/><path d="M0,0 L110,4 Q66,18 28,28 Z" fill="#065f46"/>' +
-                        '<path d="M1920,0 L1848,0 Q1878,26 1920,44 Z"/><path d="M1920,0 L1810,4 Q1854,18 1892,28 Z" fill="#065f46"/>' +
-                    '</g>' +
-                    '<g fill="#dc2626">' +
-                        '<circle cx="24" cy="14" r="3.5"/><circle cx="32" cy="18" r="3"/><circle cx="28" cy="24" r="2.8"/>' +
-                        '<circle cx="1896" cy="14" r="3.5"/><circle cx="1888" cy="18" r="3"/><circle cx="1892" cy="24" r="2.8"/>' +
-                    '</g>' +
-                '</svg>';
+            el.id = 'lampa-suite-season-bar';
             document.body.appendChild(el);
         }
+        el.innerHTML = buildSeasonBarSvg(season);
         el.style.display = 'block';
+        updateSeasonBtnIcon();
     }
 
-    function ensureMenuBow() {
-        var menu = $('.menu').first();
-        if (!menu.length) return;
-        $('#lampa-suite-menu-bow').remove();
-        if (!getSetting('suite_mod_ui') || !getSetting('suite_garland')) return;
-        menu.prepend(
-            '<div id="lampa-suite-menu-bow">' +
-                '<svg viewBox="0 0 48 30" xmlns="http://www.w3.org/2000/svg">' +
-                    '<path d="M22,14 Q10,2 4,10 Q2,18 16,18 Z" fill="#e5b869" stroke="#7c5b21" stroke-width="1.2"/>' +
-                    '<path d="M26,14 Q38,2 44,10 Q46,18 32,18 Z" fill="#e5b869" stroke="#7c5b21" stroke-width="1.2"/>' +
-                    '<path d="M21,16 L13,28 L19,25 L23,18 Z" fill="#d4af37"/>' +
-                    '<path d="M27,16 L35,28 L29,25 L25,18 Z" fill="#d4af37"/>' +
-                    '<ellipse cx="24" cy="15" rx="4.5" ry="4" fill="#f4cb77" stroke="#7c5b21" stroke-width="1.2"/>' +
-                '</svg>' +
-            '</div>'
-        );
+    function openSeasonDecorMenu() {
+        var cur = String(getSetting('suite_season_decor') || 'winter');
+        function lbl(id, txt) { return (cur === id ? '✅ ' : '') + txt; }
+        Lampa.Select.show({
+            title: '🌦️ Сезонность оформления (0% лагов)',
+            items: [
+                { title: lbl('winter', '❄️ Зима — Гирлянда Aurora'), subtitle: 'Тонкая гирлянда с золотыми и ледяными огоньками (без сапога)', val: 'winter' },
+                { title: lbl('spring', '🌸 Весна — Цветущая сакура'), subtitle: 'Ветка сакуры с розовыми и белыми цветами сверху', val: 'spring' },
+                { title: lbl('summer', '☀️ Лето — Солнечный горизонт'), subtitle: 'Тёплая лазурно-золотая волна и искры сверху', val: 'summer' },
+                { title: lbl('autumn', '🍁 Осень — Кленовые листья'), subtitle: 'Янтарная ветвь с красными и золотыми листьями', val: 'autumn' },
+                { title: lbl('none', '✨ Чистая линия Aurora'), subtitle: 'Максимальный минимализм — только цианово-золотая линия', val: 'none' }
+            ],
+            onSelect: function (sel) {
+                Lampa.Storage.set('suite_season_decor', sel.val);
+                applyStyles();
+                notify('🌦️ Сезонность: ' + sel.title.replace('✅ ', ''));
+                Lampa.Controller.toggle('content');
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
     }
 
     function buildCss() {
@@ -1507,13 +1595,13 @@
         css.push('.lampa-suite-rm-pill.done { background: rgba(6, 78, 59, 0.92); border-color: #10b981; color: #fff; }');
         css.push('.lampa-suite-rm-pill.cur { background: rgba(153, 27, 27, 0.92); border-color: #e5b869; color: #fff; }');
 
-        css.push('.lampa-suite-more-card .card__view { background: linear-gradient(145deg, rgba(6, 78, 59, 0.62), rgba(6, 16, 18, 0.96)) !important; border: 1.5px solid rgba(229, 184, 105, 0.48) !important; display: flex !important; align-items: center !important; justify-content: center !important; }');
+        css.push('.lampa-suite-more-card .card__view { background: linear-gradient(145deg, rgba(2, 132, 199, 0.36), rgba(5, 13, 26, 0.96)) !important; border: 1.5px solid rgba(56, 189, 248, 0.48) !important; display: flex !important; align-items: center !important; justify-content: center !important; }');
         css.push('.lampa-suite-more-card img, .lampa-suite-more-card .card__img, .lampa-suite-more-card .card__vote, .lampa-suite-more-card .card__type, .lampa-suite-more-card .card__age, .lampa-suite-more-card .card__quality, .lampa-suite-more-card .card__icons { display: none !important; }');
         css.push('.lampa-suite-more-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1em; gap: 0.6em; z-index: 2; }');
-        css.push('.lampa-suite-more-circle { width: 3.2em; height: 3.2em; border-radius: 999px; background: rgba(16, 185, 129, 0.22); display: flex; align-items: center; justify-content: center; border: 1.5px solid #e5b869; color: #fff; }');
+        css.push('.lampa-suite-more-circle { width: 3.2em; height: 3.2em; border-radius: 999px; background: rgba(56, 189, 248, 0.22); display: flex; align-items: center; justify-content: center; border: 1.5px solid #f0c878; color: #fff; }');
         css.push('.lampa-suite-more-label { font-size: 1.1em; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }');
-        css.push('.lampa-suite-more-sub { font-size: 0.76em; color: #f4cb77; line-height: 1.2; }');
-        css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle { background: #dc2626 !important; border-color: #fff !important; }');
+        css.push('.lampa-suite-more-sub { font-size: 0.76em; color: #bae6fd; line-height: 1.2; }');
+        css.push('.lampa-suite-more-card.focus .lampa-suite-more-circle { background: #0284c7 !important; border-color: #fff !important; }');
 
         css.push('.lampa-rate-gold { color: #f4cb77 !important; border-color: #e5b869 !important; }');
         css.push('.lampa-rate-green { color: #34d399 !important; border-color: #10b981 !important; }');
@@ -1526,25 +1614,25 @@
 
         // Квиз и сетки (Пульс, ИИ-витрины, Похожее, Библиотека)
         css.push('.lampa-suite-quiz-wrap { padding: 0.8em 1.4em 2em 1.4em; }');
-        css.push('.lampa-suite-quiz-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6em; font-weight: 800; color: #e5b869; font-size: 1.02em; }');
+        css.push('.lampa-suite-quiz-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6em; font-weight: 800; color: #f0c878; font-size: 1.02em; }');
         css.push('.lampa-suite-quiz-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; margin-bottom: 0.8em; }');
-        css.push('.lampa-suite-quiz-bar-fill { height: 100%; background: #e5b869; width: 100%; }');
-        css.push('.lampa-suite-quiz-frame { width: 100%; max-height: 48vh; border-radius: 18px; overflow: hidden; border: 2px solid rgba(229,184,105,0.5); background: #061012; margin-bottom: 0.9em; }');
+        css.push('.lampa-suite-quiz-bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #f0c878); width: 100%; }');
+        css.push('.lampa-suite-quiz-frame { width: 100%; max-height: 48vh; border-radius: 18px; overflow: hidden; border: 2px solid rgba(56,189,248,0.5); background: #050d1a; margin-bottom: 0.9em; }');
         css.push('.lampa-suite-quiz-frame img { width: 100%; height: 46vh; object-fit: cover; display: block; }');
         css.push('.lampa-suite-quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65em; }');
-        css.push('.lampa-suite-quiz-opt { padding: 0.85em 1em; border-radius: 14px; background: rgba(7, 19, 20, 0.94); border: 1.5px solid rgba(229,184,105,0.38); color: #fff; font-weight: 700; font-size: 0.95em; cursor: pointer; }');
-        css.push('.lampa-suite-quiz-opt.focus { background: linear-gradient(135deg, #dc2626, #b45309) !important; border-color: #e5b869 !important; }');
+        css.push('.lampa-suite-quiz-opt { padding: 0.85em 1em; border-radius: 14px; background: rgba(7, 18, 36, 0.94); border: 1.5px solid rgba(56,189,248,0.38); color: #fff; font-weight: 700; font-size: 0.95em; cursor: pointer; }');
+        css.push('.lampa-suite-quiz-opt.focus { background: linear-gradient(135deg, #38bdf8, #0284c7) !important; border-color: #f8fafc !important; color: #04101f !important; }');
         css.push('.lampa-suite-quiz-opt.correct { background: #065f46 !important; border-color: #10b981 !important; color: #fff !important; }');
         css.push('.lampa-suite-quiz-opt.wrong { background: #7f1d1d !important; border-color: #ef4444 !important; color: #fff !important; }');
 
         css.push('.lampa-suite-lib-header { display: flex; align-items: center; justify-content: space-between; margin: 0.25em 1.2em 0.55em 1.2em; }');
-        css.push('.lampa-suite-lib-title { font-size: 1.35em; font-weight: 800; color: #fff; border-left: 4px solid #e5b869; padding-left: 0.45em; }');
+        css.push('.lampa-suite-lib-title { font-size: 1.35em; font-weight: 800; color: #f8fafc; border-left: 4px solid #38bdf8; padding-left: 0.45em; }');
         css.push('.lampa-suite-lib-tabs { display: flex; flex-wrap: wrap; gap: 0.45em; margin: 0 1.2em 0.65em 1.2em; }');
-        css.push('.lampa-suite-lib-tab { padding: 0.36em 0.85em; border-radius: 999px; background: rgba(7, 19, 20, 0.92); border: 1px solid rgba(229,184,105,0.36); color: #e5e7eb; font-size: 0.84em; font-weight: 700; cursor: pointer; }');
-        css.push('.lampa-suite-lib-tab.active { background: #e5b869; color: #061012; border-color: #e5b869; }');
-        css.push('.lampa-suite-lib-tab.focus { background: linear-gradient(135deg, #dc2626, #b45309) !important; color: #fff !important; border-color: #e5b869 !important; }');
-        css.push('.lampa-suite-lib-banner { margin: 0 1.2em 0.65em 1.2em; padding: 0.52em 0.95em; border-radius: 12px; background: rgba(6, 78, 59, 0.36); border: 1px solid rgba(229,184,105,0.36); color: #f4cb77; font-size: 0.82em; font-weight: 600; }');
-        css.push('.lampa-suite-lib-empty { margin: 2em 1.2em; padding: 1.4em; border-radius: 16px; background: rgba(7, 19, 20, 0.90); border: 1px dashed rgba(229,184,105,0.4); color: #cbd5e1; text-align: center; font-size: 0.95em; }');
+        css.push('.lampa-suite-lib-tab { padding: 0.36em 0.85em; border-radius: 999px; background: rgba(7, 18, 36, 0.92); border: 1px solid rgba(56,189,248,0.36); color: #e2e8f0; font-size: 0.84em; font-weight: 700; cursor: pointer; }');
+        css.push('.lampa-suite-lib-tab.active { background: #f0c878; color: #050d1a; border-color: #f0c878; }');
+        css.push('.lampa-suite-lib-tab.focus { background: linear-gradient(135deg, #38bdf8, #0284c7) !important; color: #04101f !important; border-color: #f8fafc !important; }');
+        css.push('.lampa-suite-lib-banner { margin: 0 1.2em 0.65em 1.2em; padding: 0.52em 0.95em; border-radius: 12px; background: rgba(12, 42, 74, 0.48); border: 1px solid rgba(56,189,248,0.36); color: #f0c878; font-size: 0.82em; font-weight: 600; }');
+        css.push('.lampa-suite-lib-empty { margin: 2em 1.2em; padding: 1.4em; border-radius: 16px; background: rgba(7, 18, 36, 0.90); border: 1px dashed rgba(56,189,248,0.4); color: #cbd5e1; text-align: center; font-size: 0.95em; }');
 
         css.push('.lampa-suite-page { position: relative; display: flex; flex-direction: column; width: 100%; height: calc(100vh - 5.2em); max-height: calc(100vh - 5.2em); overflow: hidden; box-sizing: border-box; }');
         css.push('.lampa-suite-page-sticky { flex: 0 0 auto; position: relative; z-index: 4; padding-top: 0.25em; }');
@@ -1552,22 +1640,16 @@
         css.push('.lampa-suite-page-track { position: relative; width: 100%; transform: translate3d(0, 0, 0); padding: 0.25em 0 5em 0; }');
         css.push('.lampa-suite-scrollbar { position: absolute; top: 0.3em; bottom: 0.8em; right: 0.25em; width: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); pointer-events: none; z-index: 6; opacity: 0; }');
         css.push('.lampa-suite-scrollbar.visible { opacity: 1; }');
-        css.push('.lampa-suite-scrollbar-thumb { position: absolute; left: 0; top: 0; width: 100%; height: 28%; border-radius: 99px; background: #e5b869; }');
-        css.push('.lampa-suite-pulse-count { margin-left: auto; font-size: 0.82em; font-weight: 700; color: #e5b869; background: rgba(6,16,18,0.88); border: 1px solid rgba(229,184,105,0.45); padding: 0.16em 0.65em; border-radius: 999px; }');
+        css.push('.lampa-suite-scrollbar-thumb { position: absolute; left: 0; top: 0; width: 100%; height: 28%; border-radius: 99px; background: linear-gradient(180deg, #38bdf8, #f0c878); }');
+        css.push('.lampa-suite-pulse-count { margin-left: auto; font-size: 0.82em; font-weight: 700; color: #f0c878; background: rgba(5,13,26,0.90); border: 1px solid rgba(56,189,248,0.45); padding: 0.16em 0.65em; border-radius: 999px; }');
         css.push('.lampa-suite-grid-row { display: flex; flex-wrap: nowrap; gap: 0.9%; margin: 0 1.2em 1.05em 1.2em; align-items: stretch; }');
         css.push('.lampa-suite-lib-card { flex: 0 0 15.9%; width: 15.9% !important; min-width: 0 !important; margin: 0 !important; }');
-        css.push('.lampa-suite-pulse-row { display: flex; flex-wrap: nowrap; gap: 1.4%; margin: 0 1.2em 0.95em 1.2em; align-items: stretch; }');
-        css.push('.lampa-suite-pulse-card { flex: 0 0 49.3%; width: 49.3% !important; display: flex; gap: 0.85em; padding: 0.68em; border-radius: 16px; background: rgba(7, 19, 20, 0.94); border: 1.5px solid rgba(229,184,105,0.34); cursor: pointer; align-items: center; overflow: hidden; box-sizing: border-box; }');
-        css.push('.lampa-suite-pulse-card.focus { border-color: #e5b869 !important; background: rgba(153, 27, 27, 0.88) !important; }');
-        css.push('.lampa-suite-pulse-poster { flex: 0 0 4.3em; width: 4.3em; height: 6.4em; border-radius: 10px; object-fit: cover; background: #061012; display: block; }');
-        css.push('.lampa-suite-pulse-info { flex: 1; min-width: 0; }');
-        css.push('.lampa-suite-pulse-badge { display: inline-block; font-size: 0.68em; font-weight: 800; color: #061012; background: #e5b869; padding: 0.12em 0.5em; border-radius: 6px; margin-bottom: 0.25em; }');
-        css.push('.lampa-suite-pulse-name { font-size: 0.95em; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 0.18em; }');
-        css.push('.lampa-suite-pulse-meta { font-size: 0.74em; color: #10b981; font-weight: 700; margin-bottom: 0.2em; }');
-        css.push('.lampa-suite-pulse-why { font-size: 0.74em; color: #e5e7eb; line-height: 1.24; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }');
+        css.push('.lampa-suite-pulse-card { flex: 0 0 15.9%; width: 15.9% !important; min-width: 0 !important; margin: 0 !important; display: block !important; }');
+        css.push('.lampa-suite-pulse-src { font-size: 0.64em; color: #38bdf8; margin-top: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }');
+        css.push('.lampa-suite-pulse-why { font-size: 0.67em; line-height: 1.22; color: #f0c878; margin-top: 0.16em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: 0.94; }');
 
         if (getSetting('suite_mod_ui') && getSetting('suite_tokyo_skin')) {
-            css.push(buildTokyoFestiveCss());
+            css.push(buildAuroraStarlightCss());
         }
 
         if (fontScale !== 100) {
@@ -1590,16 +1672,226 @@
         return css.join('\n');
     }
 
-    // --- УЛЬТРА-ЛЁГКИЕ ОБОИ w780 (1 СТАТИЧНЫЙ СЛОЙ — 4× МЕНЬШЕ VRAM НА VIDAA) ---
+    // --- ЧЁТКИЕ ОБОИ HD+ w1280 (1 СТАТИЧНЫЙ СЛОЙ + МЕНЕДЖЕР УДАЛЕНИЯ И СВОИХ ТАЙТЛОВ) ---
     var bgStageEl = null;
     var bgLayerA = null;
     var bgVignetteEl = null;
     var bgPlaylist = [];
     var bgPlaylistIdx = 0;
+    var currentDisplayedBgUrl = '';
     var bgRotateTimer = null;
     var bgFetchingPool = false;
     var bgCurrentComponent = 'main';
     var bgEngineReady = false;
+
+    function getCustomBgShows() {
+        var list = Lampa.Storage.get(STORAGE_CUSTOM_BG_SHOWS, []);
+        return Array.isArray(list) ? list : [];
+    }
+
+    function saveCustomBgShows(arr) {
+        Lampa.Storage.set(STORAGE_CUSTOM_BG_SHOWS, Array.isArray(arr) ? arr : []);
+    }
+
+    function isCustomBgShow(movieId) {
+        if (!movieId) return false;
+        var list = getCustomBgShows();
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id) === String(movieId)) return true;
+        }
+        return false;
+    }
+
+    function getBlockedBgState() {
+        var st = Lampa.Storage.get(STORAGE_BG_BLOCKED, null);
+        if (!st || typeof st !== 'object') st = { urls: [], shows: [] };
+        if (!Array.isArray(st.urls)) st.urls = [];
+        if (!Array.isArray(st.shows)) st.shows = [];
+        return st;
+    }
+
+    function saveBlockedBgState(st) {
+        Lampa.Storage.set(STORAGE_BG_BLOCKED, st || { urls: [], shows: [] });
+    }
+
+    function toggleCustomBgShow(movie, btnEl) {
+        if (!movie || !movie.id) return;
+        var title = movie.title || movie.name || 'Тайтл';
+        var list = getCustomBgShows();
+        var idx = -1;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id) === String(movie.id)) { idx = i; break; }
+        }
+        if (idx !== -1) {
+            list.splice(idx, 1);
+            saveCustomBgShows(list);
+            if (btnEl) {
+                btnEl.removeClass('lampa-suite-bg-active');
+                btnEl.find('span').text('В обои');
+            }
+            bgPlaylistIdx = 0;
+            syncAnimeBackground();
+            notify('🗑️ Убрано из обоев: «' + title + '»');
+            return;
+        }
+
+        var isTv = !!(movie.first_air_date || movie.number_of_seasons || (movie.name && !movie.title));
+        notify('🖼️ Добавляем кадры «' + title + '» (HD+)...');
+        fetchTmdb(
+            (isTv ? 'tv/' : 'movie/') + movie.id + '/images?include_image_language=null,en,ja,ru',
+            0,
+            function (res) {
+                var arr = (res && Array.isArray(res.backdrops)) ? res.backdrops.slice() : [];
+                var filtered = arr.filter(function (b) { return b && b.file_path && (!b.width || b.width >= 1000); });
+                if (!filtered.length) filtered = arr.filter(function (b) { return b && b.file_path; });
+                filtered.sort(function (a, b) {
+                    var aNull = a.iso_639_1 === null ? 1 : 0;
+                    var bNull = b.iso_639_1 === null ? 1 : 0;
+                    if (aNull !== bNull) return bNull - aNull;
+                    return (b.vote_average || 0) - (a.vote_average || 0);
+                });
+                var urls = [];
+                for (var j = 0; j < filtered.length && urls.length < 4; j++) {
+                    urls.push(Lampa.TMDB.image('t/p/w1280' + filtered[j].file_path));
+                }
+                if (!urls.length && movie.backdrop_path) {
+                    urls.push(Lampa.TMDB.image('t/p/w1280' + movie.backdrop_path));
+                }
+                if (!urls.length) {
+                    notify('У этого тайтла нет подходящих обоев в TMDB');
+                    return;
+                }
+                var cur = getCustomBgShows();
+                cur.unshift({ id: movie.id, title: title, urls: urls });
+                saveCustomBgShows(cur);
+                if (getSetting('suite_bg_pack') === 'off') Lampa.Storage.set('suite_bg_pack', 'all_winter');
+                if (btnEl) {
+                    btnEl.addClass('lampa-suite-bg-active');
+                    btnEl.find('span').text('В обоях');
+                }
+                bgPlaylistIdx = 0;
+                syncAnimeBackground();
+                showBgUrl(urls[0]);
+                notify('✅ Добавлено в обои: «' + title + '» (' + urls.length + ' кадр.)');
+            },
+            function () {
+                if (movie.backdrop_path) {
+                    var u = Lampa.TMDB.image('t/p/w1280' + movie.backdrop_path);
+                    var cur2 = getCustomBgShows();
+                    cur2.unshift({ id: movie.id, title: title, urls: [u] });
+                    saveCustomBgShows(cur2);
+                    if (getSetting('suite_bg_pack') === 'off') Lampa.Storage.set('suite_bg_pack', 'all_winter');
+                    if (btnEl) {
+                        btnEl.addClass('lampa-suite-bg-active');
+                        btnEl.find('span').text('В обоях');
+                    }
+                    bgPlaylistIdx = 0;
+                    syncAnimeBackground();
+                    showBgUrl(u);
+                    notify('✅ Добавлено в обои: «' + title + '» (1 кадр)');
+                } else {
+                    notify('Ошибка загрузки кадров из TMDB');
+                }
+            }
+        );
+    }
+
+    function openWallpaperManager() {
+        var pack = getSetting('suite_bg_pack') || 'all_winter';
+        var blocked = getBlockedBgState();
+        var customList = getCustomBgShows();
+        var items = [
+            {
+                title: pack === 'off' ? '▶️ Включить обои обратно' : '🚫 Выключить все обои (чистый тёмный фон)',
+                subtitle: pack === 'off' ? 'Сейчас обои отключены' : 'Сейчас активно кадров: ' + bgPlaylist.length,
+                act: 'toggle_all'
+            }
+        ];
+        if (currentDisplayedBgUrl) {
+            items.push({
+                title: '🗑️ Удалить текущие обои с экрана',
+                subtitle: 'Скрыть этот конкретный кадр навсегда и переключить',
+                act: 'block_current'
+            });
+        }
+        customList.forEach(function (entry, idx) {
+            if (!entry || !entry.title) return;
+            items.push({
+                title: '🗑️ Мои: ' + entry.title,
+                subtitle: 'Кадров: ' + ((entry.urls && entry.urls.length) || 0) + ' • нажмите, чтобы удалить',
+                act: 'del_custom',
+                idx: idx
+            });
+        });
+        items.push({
+            title: (blocked.shows.indexOf('maomao_art') !== -1 ? '⬜ ' : '✅ ') + 'Арт Мао Мао (зима)',
+            subtitle: 'Нажмите, чтобы вкл/выкл',
+            act: 'toggle_show',
+            showKey: 'maomao_art'
+        });
+        ANIME_BG_SHOWS.forEach(function (sh) {
+            var isOff = blocked.shows.indexOf(sh.key) !== -1;
+            items.push({
+                title: (isOff ? '⬜ ' : '✅ ') + sh.name,
+                subtitle: isOff ? 'Скрыто из обоев (нажмите, чтобы вернуть)' : 'Включено в ротации (нажмите, чтобы убрать)',
+                act: 'toggle_show',
+                showKey: sh.key
+            });
+        });
+        if (blocked.urls.length || blocked.shows.length) {
+            items.push({
+                title: '♻️ Восстановить все удалённые обои',
+                subtitle: 'Скрытых кадров: ' + blocked.urls.length + ' • скрытых аниме: ' + blocked.shows.length,
+                act: 'restore_all'
+            });
+        }
+
+        Lampa.Select.show({
+            title: '🖼️ Управление обоями (HD+ w1280)',
+            items: items,
+            onSelect: function (sel) {
+                if (sel.act === 'toggle_all') {
+                    var nextPack = (getSetting('suite_bg_pack') === 'off') ? 'all_winter' : 'off';
+                    Lampa.Storage.set('suite_bg_pack', nextPack);
+                    syncAnimeBackground();
+                    notify(nextPack === 'off' ? '🚫 Обои отключены' : '▶️ Обои включены');
+                } else if (sel.act === 'block_current') {
+                    var st = getBlockedBgState();
+                    if (currentDisplayedBgUrl && st.urls.indexOf(currentDisplayedBgUrl) === -1) {
+                        st.urls.push(currentDisplayedBgUrl);
+                        saveBlockedBgState(st);
+                    }
+                    bgPlaylist = buildBgPlaylist(getCachedBgPool());
+                    bgPlaylistIdx = 0;
+                    if (bgPlaylist.length) showBgUrl(bgPlaylist[0]);
+                    else syncAnimeBackground();
+                    notify('🗑️ Кадр удалён из ротации');
+                } else if (sel.act === 'del_custom') {
+                    var cl = getCustomBgShows();
+                    var removed = cl.splice(sel.idx, 1);
+                    saveCustomBgShows(cl);
+                    bgPlaylistIdx = 0;
+                    syncAnimeBackground();
+                    notify('🗑️ Удалено: ' + ((removed[0] && removed[0].title) || ''));
+                } else if (sel.act === 'toggle_show') {
+                    var st2 = getBlockedBgState();
+                    var pos = st2.shows.indexOf(sel.showKey);
+                    if (pos === -1) st2.shows.push(sel.showKey);
+                    else st2.shows.splice(pos, 1);
+                    saveBlockedBgState(st2);
+                    bgPlaylistIdx = 0;
+                    syncAnimeBackground();
+                } else if (sel.act === 'restore_all') {
+                    saveBlockedBgState({ urls: [], shows: [] });
+                    bgPlaylistIdx = 0;
+                    syncAnimeBackground();
+                    notify('♻️ Все удалённые обои восстановлены');
+                }
+                openWallpaperManager();
+            },
+            onBack: function () { Lampa.Controller.toggle('content'); }
+        });
+    }
 
     function getCachedBgPool() {
         var data = Lampa.Storage.get(STORAGE_BG_POOL, null);
@@ -1633,7 +1925,7 @@
                 0,
                 function (res) {
                     var list = (res && Array.isArray(res.backdrops)) ? res.backdrops.slice() : [];
-                    var filtered = list.filter(function (b) { return b && b.file_path && (!b.width || b.width >= 900); });
+                    var filtered = list.filter(function (b) { return b && b.file_path && (!b.width || b.width >= 1000); });
                     if (!filtered.length) filtered = list.filter(function (b) { return b && b.file_path; });
                     filtered.sort(function (a, b) {
                         var aNull = a.iso_639_1 === null ? 1 : 0;
@@ -1643,7 +1935,7 @@
                     });
                     var urls = [];
                     for (var i = 0; i < filtered.length && urls.length < 4; i++) {
-                        urls.push(Lampa.TMDB.image('t/p/w780' + filtered[i].file_path));
+                        urls.push(Lampa.TMDB.image('t/p/w1280' + filtered[i].file_path));
                     }
                     if (urls.length) {
                         items[show.key] = urls;
@@ -1651,7 +1943,7 @@
                     } else {
                         fetchTmdb('tv/' + show.tvId, 0, function (det) {
                             if (det && det.backdrop_path) {
-                                items[show.key] = [Lampa.TMDB.image('t/p/w780' + det.backdrop_path)];
+                                items[show.key] = [Lampa.TMDB.image('t/p/w1280' + det.backdrop_path)];
                             }
                             finishOne();
                         }, finishOne);
@@ -1666,34 +1958,59 @@
         var pack = getSetting('suite_bg_pack') || 'all_winter';
         var result = [];
         if (pack === 'off') return result;
+        var blocked = getBlockedBgState();
+
+        function pushUrl(u) {
+            if (u && blocked.urls.indexOf(u) === -1 && result.indexOf(u) === -1) {
+                result.push(u);
+            }
+        }
+
         if (pack === 'custom') {
             var customUrl = (getSetting('suite_custom_bg_url') || '').trim();
-            result.push(customUrl || MAOMAO_WINTER_BG_URL);
+            if (customUrl) pushUrl(customUrl);
+            else pushUrl(MAOMAO_WINTER_BG_URL);
+            return result;
+        }
+        if (pack === 'my_custom_wallpapers') {
+            getCustomBgShows().forEach(function (entry) {
+                if (entry && Array.isArray(entry.urls)) {
+                    entry.urls.forEach(pushUrl);
+                }
+            });
             return result;
         }
         if (pack === 'maomao_only') {
-            result.push(MAOMAO_WINTER_BG_URL);
-            if (pool && Array.isArray(pool.maomao)) {
-                pool.maomao.forEach(function (u) { result.push(u); });
-            }
+            if (blocked.shows.indexOf('maomao_art') === -1) pushUrl(MAOMAO_WINTER_BG_URL);
+            if (pool && Array.isArray(pool.maomao)) pool.maomao.forEach(pushUrl);
             return result;
         }
         if (pack === 'all_winter') {
-            result.push(MAOMAO_WINTER_BG_URL);
+            // Сначала пользовательские обои, добавленные кнопкой «В обои»
+            getCustomBgShows().forEach(function (entry) {
+                if (entry && Array.isArray(entry.urls)) {
+                    entry.urls.slice(0, 2).forEach(pushUrl);
+                }
+            });
+            if (blocked.shows.indexOf('maomao_art') === -1) pushUrl(MAOMAO_WINTER_BG_URL);
             if (pool) {
                 for (var round = 0; round < 4; round++) {
                     for (var s = 0; s < ANIME_BG_SHOWS.length; s++) {
-                        var arr = pool[ANIME_BG_SHOWS[s].key];
-                        if (arr && arr[round]) result.push(arr[round]);
+                        var sk = ANIME_BG_SHOWS[s].key;
+                        if (blocked.shows.indexOf(sk) !== -1) continue;
+                        var arr = pool[sk];
+                        if (arr && arr[round]) pushUrl(arr[round]);
                     }
                 }
             }
             return result;
         }
-        if (pool && Array.isArray(pool[pack]) && pool[pack].length) {
-            return pool[pack].slice();
+        if (pool && Array.isArray(pool[pack]) && pool[pack].length && blocked.shows.indexOf(pack) === -1) {
+            pool[pack].forEach(pushUrl);
+            return result;
         }
-        return [MAOMAO_WINTER_BG_URL];
+        if (blocked.shows.indexOf('maomao_art') === -1) pushUrl(MAOMAO_WINTER_BG_URL);
+        return result;
     }
 
     function ensureBgStage() {
@@ -1714,16 +2031,17 @@
         if (!bgVignetteEl) return;
         var dim = getSetting('suite_bg_dim') || 'mid';
         if (dim === 'light') {
-            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(6,16,18,0.68) 0%, rgba(6,16,18,0.32) 52%, rgba(6,16,18,0.10) 100%), linear-gradient(180deg, rgba(6,16,18,0.18) 0%, rgba(6,16,18,0.22) 50%, rgba(6,16,18,0.68) 100%)';
+            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(5,13,26,0.68) 0%, rgba(5,13,26,0.32) 52%, rgba(5,13,26,0.10) 100%), linear-gradient(180deg, rgba(5,13,26,0.18) 0%, rgba(5,13,26,0.22) 50%, rgba(5,13,26,0.68) 100%)';
         } else if (dim === 'strong') {
-            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(6,16,18,0.92) 0%, rgba(6,16,18,0.72) 54%, rgba(6,16,18,0.48) 100%), linear-gradient(180deg, rgba(6,16,18,0.46) 0%, rgba(6,16,18,0.58) 50%, rgba(6,16,18,0.92) 100%)';
+            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(5,13,26,0.92) 0%, rgba(5,13,26,0.72) 54%, rgba(5,13,26,0.48) 100%), linear-gradient(180deg, rgba(5,13,26,0.46) 0%, rgba(5,13,26,0.58) 50%, rgba(5,13,26,0.92) 100%)';
         } else {
-            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(6,16,18,0.82) 0%, rgba(6,16,18,0.48) 52%, rgba(6,16,18,0.22) 100%), linear-gradient(180deg, rgba(6,16,18,0.28) 0%, rgba(6,16,18,0.38) 50%, rgba(6,16,18,0.82) 100%)';
+            bgVignetteEl.style.background = 'linear-gradient(90deg, rgba(5,13,26,0.82) 0%, rgba(5,13,26,0.48) 52%, rgba(5,13,26,0.22) 100%), linear-gradient(180deg, rgba(5,13,26,0.28) 0%, rgba(5,13,26,0.38) 50%, rgba(5,13,26,0.82) 100%)';
         }
     }
 
     function showBgUrl(url) {
         if (!url || !bgLayerA) return;
+        currentDisplayedBgUrl = url;
         var img = new Image();
         img.onload = function () {
             if (bgLayerA) bgLayerA.style.backgroundImage = 'url("' + url + '")';
@@ -1818,8 +2136,7 @@
 
         document.body.classList.toggle('lampa-suite-deep-lite', !!getSetting('suite_deep_lite'));
         applySkinBranding();
-        ensureFestiveGarland();
-        ensureMenuBow();
+        ensureSeasonBar();
         syncAnimeBackground();
     }
     // =========================================================================
@@ -2319,6 +2636,21 @@
                 );
                 simBtn.on('hover:enter', function () { openSimilarMoviesModal(movie); });
                 btnContainer.append(simBtn);
+            }
+
+            if (!btnContainer.find('.lampa-suite-bg-btn').length) {
+                var inBg = isCustomBgShow(movie.id);
+                var bgBtn = $(
+                    '<div class="full-start__button selector lampa-suite-bg-btn' + (inBg ? ' lampa-suite-bg-active' : '') + '">' +
+                        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                            '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+                            '<circle cx="8.5" cy="8.5" r="1.5"></circle>' +
+                            '<polyline points="21 15 16 10 5 21"></polyline>' +
+                        '</svg><span>' + (inBg ? 'В обоях' : 'В обои') + '</span>' +
+                    '</div>'
+                );
+                bgBtn.on('hover:enter', function () { toggleCustomBgShow(movie, bgBtn); });
+                btnContainer.append(bgBtn);
             }
 
             if (!btnContainer.find('.lampa-suite-ai-btn').length) {
@@ -3030,59 +3362,23 @@
                     });
                 }
 
-                function buildReadySection(readyRows) {
-                    self.build(readyRows);
-                    expandVisibleLineCards(self);
-                    setTimeout(decorateMoreCards, 60);
-                    setTimeout(function () {
-                        expandVisibleLineCards(self);
-                        decorateMoreCards();
-                    }, 220);
-                }
-
-                var cachedSec = sectionRowsCache[cfg.id];
-                if (cachedSec && (Date.now() - cachedSec.ts < 15 * 60000) && Array.isArray(cachedSec.rows) && cachedSec.rows.length) {
-                    this.activity.loader(true);
-                    setTimeout(function () {
-                        self.activity.loader(false);
-                        buildReadySection(cachedSec.rows);
-                    }, 0);
-                    return this.render();
-                }
-
-                this.activity.loader(true);
-                var total = cfg.rows.length;
-                var loaded = new Array(total);
-                var finished = 0;
-
-                cfg.rows.forEach(function (row, idx) {
-                    var rowDone = false;
-                    var rowTimer = setTimeout(function () {
-                        if (!rowDone) {
-                            rowDone = true;
-                            checkDone();
-                        }
-                    }, 4500);
-
-                    function handleRowResults(res, totalPages, resolvedUrl) {
-                        if (rowDone) return;
-                        rowDone = true;
-                        clearTimeout(rowTimer);
-                        if (res && res.length) {
+                function buildLineObjects(rawRows) {
+                    var lines = [];
+                    for (var ri = 0; ri < rawRows.length; ri++) {
+                        (function (raw, idx) {
+                            if (!raw || !Array.isArray(raw.items) || !raw.items.length) return;
                             var moreCard = {
-                                id: 'suite_more_' + idx,
+                                id: 'suite_more_' + cfg.id + '_' + idx,
                                 title: 'Ещё',
-                                original_title: row.title,
+                                original_title: raw.title,
                                 lampa_suite_more: true,
-                                lampa_suite_row: { title: row.title, media: row.media, url: resolvedUrl }
+                                lampa_suite_row: { title: raw.title, media: raw.media, url: raw.url }
                             };
-                            var rowResults = [moreCard].concat(res);
-
-                            loaded[idx] = {
-                                results: rowResults,
-                                title: row.title,
-                                url: resolvedUrl,
-                                total_pages: totalPages || 1,
+                            lines.push({
+                                results: [moreCard].concat(raw.items.slice()),
+                                title: raw.title,
+                                url: raw.url,
+                                total_pages: raw.total_pages || 1,
                                 view: 7,
                                 card_events: {
                                     onEnter: function (target, item) {
@@ -3090,19 +3386,99 @@
                                             openSectionFilter(cfg.id, item.lampa_suite_row);
                                             return;
                                         }
-                                        openCardDirectly(item, row.media);
+                                        openCardDirectly(item, raw.media);
                                     }
                                 },
                                 onMore: function () {
-                                    openSectionFilter(cfg.id, { title: row.title, media: row.media, url: resolvedUrl });
+                                    openSectionFilter(cfg.id, { title: raw.title, media: raw.media, url: raw.url });
                                 }
+                            });
+                        })(rawRows[ri], ri);
+                    }
+                    return lines;
+                }
+
+                function buildReadySection(readyRows) {
+                    self.build(readyRows);
+                    expandVisibleLineCards(self);
+                    setTimeout(decorateMoreCards, 80);
+                    setTimeout(function () {
+                        expandVisibleLineCards(self);
+                        decorateMoreCards();
+                    }, 300);
+                }
+
+                var cachedSec = sectionRowsCache[cfg.id];
+                if (cachedSec && (Date.now() - cachedSec.ts < 15 * 60000) && Array.isArray(cachedSec.rows) && cachedSec.rows.length) {
+                    this.activity.loader(true);
+                    setTimeout(function () {
+                        self.activity.loader(false);
+                        buildReadySection(buildLineObjects(cachedSec.rows));
+                    }, 50);
+                    return this.render();
+                }
+
+                this.activity.loader(true);
+                var total = cfg.rows.length;
+                var loadedRaw = new Array(total);
+                var finished = 0;
+                var rowsSucceeded = 0;
+                var builtAlready = false;
+                var graceTimer = null;
+                var hardTimer = setTimeout(finalizeBuild, 14000);
+
+                function finalizeBuild() {
+                    if (builtAlready) return;
+                    builtAlready = true;
+                    if (graceTimer) { clearTimeout(graceTimer); graceTimer = null; }
+                    if (hardTimer) { clearTimeout(hardTimer); hardTimer = null; }
+
+                    var rawList = loadedRaw.filter(function (item) { return !!item; });
+                    if (!rawList.length) {
+                        // Запасной прямой запрос, чтобы раздел НИКОГДА не оставался пустым экраном
+                        var fbUrl = 'trending/' + (cfg.media === 'movie' ? 'movie' : 'tv') + '/week';
+                        fetchFilteredTmdb(fbUrl, 10, function (res, tp) {
+                            self.activity.loader(false);
+                            if (res && res.length) {
+                                var fbRaw = [{ title: 'Популярное сейчас', url: fbUrl, total_pages: tp || 1, media: cfg.media, items: res }];
+                                sectionRowsCache[cfg.id] = { ts: Date.now(), rows: fbRaw };
+                                buildReadySection(buildLineObjects(fbRaw));
+                            } else {
+                                self.empty();
+                            }
+                        });
+                        return;
+                    }
+                    self.activity.loader(false);
+                    sectionRowsCache[cfg.id] = { ts: Date.now(), rows: rawList };
+                    buildReadySection(buildLineObjects(rawList));
+                }
+
+                cfg.rows.forEach(function (row, idx) {
+                    var rowDone = false;
+
+                    function handleRowResults(res, totalPages, resolvedUrl) {
+                        if (rowDone) return;
+                        rowDone = true;
+                        if (res && res.length) {
+                            loadedRaw[idx] = {
+                                title: row.title,
+                                url: resolvedUrl,
+                                total_pages: totalPages || 1,
+                                media: row.media,
+                                items: res.slice()
                             };
+                            rowsSucceeded++;
+                            if (!builtAlready && rowsSucceeded >= 2 && !graceTimer) {
+                                graceTimer = setTimeout(finalizeBuild, 3500);
+                            }
                         }
-                        checkDone();
+                        finished++;
+                        if (finished >= total) finalizeBuild();
                     }
 
                     resolveUrlWithKeywords(row.url, row.kwTerms, function (resolvedUrl) {
-                        if (rowDone) return;
+                        if (builtAlready) return;
                         if (row.anilistMode) {
                             fetchAniListAnimeRow(row.anilistMode, resolvedUrl, function (res, tp) {
                                 handleRowResults(res, tp, resolvedUrl);
@@ -3114,21 +3490,6 @@
                         }
                     });
                 });
-
-                function checkDone() {
-                    finished++;
-                    if (finished < total) return;
-
-                    var readyRows = loaded.filter(function (item) { return !!item; });
-                    self.activity.loader(false);
-
-                    if (!readyRows.length) {
-                        self.empty();
-                        return;
-                    }
-                    sectionRowsCache[cfg.id] = { ts: Date.now(), rows: readyRows };
-                    buildReadySection(readyRows);
-                }
 
                 return this.render();
             };
@@ -3530,7 +3891,18 @@
                 addMenuBtn(menuList, 'lampa_suite_collections', 'Подборки', '<rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect>', openCollectionsMenu);
             }
         }
-        ensureMenuBow();
+        var headActions = $('.head__actions');
+        if (headActions.length && getSetting('suite_mod_ui')) {
+            var seasonBtn = $(
+                '<div class="head__action selector lampa-suite-head-btn lampa-suite-season-btn" title="Сезонность оформления">' +
+                    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none">' +
+                        getSeasonBtnSvg(String(getSetting('suite_season_decor') || 'winter')) +
+                    '</svg>' +
+                '</div>'
+            );
+            seasonBtn.on('hover:enter click', openSeasonDecorMenu);
+            headActions.prepend(seasonBtn);
+        }
     }
 
     function resetAllSettings() {
@@ -3559,7 +3931,7 @@
         Lampa.SettingsApi.addParam({
             component: PLUGIN_ID,
             param: { name: 'suite_open_sub_ui', type: 'button' },
-            field: { name: '🎨 TOKYO+ Интерфейс и обои', description: 'Гирлянда, бант, Deep Lite ускоритель, обои w780, Главная' },
+            field: { name: '🎨 AURORA+ Интерфейс и обои', description: 'Nordic Starlight, Сезонность (4 сезона), Deep Lite, менеджер обоев w1280' },
             onChange: function () { if (Lampa.Settings && Lampa.Settings.create) Lampa.Settings.create(SUB_UI); }
         });
         Lampa.SettingsApi.addParam({
@@ -3581,22 +3953,23 @@
             onChange: function () { if (Lampa.Settings && Lampa.Settings.create) Lampa.Settings.create(SUB_REMOTE); }
         });
 
-        Lampa.SettingsApi.addComponent({ component: SUB_UI, name: 'TOKYO+ Интерфейс и обои', icon: iconMain });
+        Lampa.SettingsApi.addComponent({ component: SUB_UI, name: 'AURORA+ Интерфейс и обои', icon: iconMain });
         Lampa.SettingsApi.addComponent({ component: SUB_LIB, name: 'Библиотека и карточка', icon: iconMain });
         Lampa.SettingsApi.addComponent({ component: SUB_AI, name: 'ИИ (Gemini AI)', icon: iconMain });
         Lampa.SettingsApi.addComponent({ component: SUB_REMOTE, name: 'Пульт и сброс', icon: iconMain });
 
         // --- UI ---
         Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_mod_ui', type: 'trigger', default: true }, field: { name: 'Включить модуль интерфейса' }, onChange: applyStyles });
-        Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_tokyo_skin', type: 'trigger', default: true }, field: { name: 'Оформление TOKYO+ v6.0 Festive' }, onChange: applyStyles });
-        Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_garland', type: 'trigger', default: true }, field: { name: '🎄 Новогодняя гирлянда и бант (Вариант 2)', description: 'Статичный SVG — 0% нагрузки на ТВ' }, onChange: applyStyles });
+        Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_tokyo_skin', type: 'trigger', default: true }, field: { name: 'Оформление ARCTIC AURORA 4 (Nordic Starlight)' }, onChange: applyStyles });
+        Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_season_decor_btn', type: 'button' }, field: { name: '🌦️ Сезонность оформления (Зима / Весна / Лето / Осень)', description: 'Также доступно кнопкой вверху справа' }, onChange: openSeasonDecorMenu });
         Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_deep_lite', type: 'trigger', default: true }, field: { name: '⚡ Deep Lite ускоритель Lampa', description: 'Режет анимации и лишние блоки самой Lampa' }, onChange: applyStyles });
         Lampa.SettingsApi.addParam({
             component: SUB_UI,
-            param: { name: 'suite_bg_pack', type: 'select', values: { all_winter: 'Все 7 аниме (микс)', maomao_only: 'Мао Мао', deathnote: 'Тетрадь смерти', naruto: 'Наруто', eminence: 'Восхождение в тени', sao: 'SAO', solo: 'Solo Leveling', frieren: 'Фрирен', custom: 'Своя ссылка', off: 'Выключено' }, default: 'all_winter' },
-            field: { name: '🖼️ Обои w780 (1 статичный слой)' },
+            param: { name: 'suite_bg_pack', type: 'select', values: { all_winter: 'Все 7 аниме + мои (микс)', my_custom_wallpapers: 'Только мои (из «В обои»)', maomao_only: 'Мао Мао', deathnote: 'Тетрадь смерти', naruto: 'Наруто', eminence: 'Восхождение в тени', sao: 'SAO', solo: 'Solo Leveling', frieren: 'Фрирен', custom: 'Своя ссылка', off: 'Выключено' }, default: 'all_winter' },
+            field: { name: '🖼️ Обои HD+ (w1280, 1 статичный слой)' },
             onChange: function () { bgPlaylistIdx = 0; syncAnimeBackground(); }
         });
+        Lampa.SettingsApi.addParam({ component: SUB_UI, param: { name: 'suite_bg_mgr_btn', type: 'button' }, field: { name: '🗑️ Управление обоями (удалить / выкл)', description: 'Удалить текущий кадр, свои тайтлы или выключить аниме' }, onChange: openWallpaperManager });
         Lampa.SettingsApi.addParam({
             component: SUB_UI,
             param: { name: 'suite_bg_interval', type: 'select', values: { '0': 'Не менять', '30': '30 сек', '60': '1 мин', '120': '2 мин', '300': '5 мин' }, default: '60' },
